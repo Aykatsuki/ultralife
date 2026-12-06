@@ -34,9 +34,13 @@ const ORDER = ['connecting', 'connected', 'setup', 'syncing', 'ready'] as const;
 const W = 220;
 const H = 144;
 // perimeters (Ramanujan) of the two ellipses that make the ring
-const OUTER = 391;
-const INNER = 279;
-const SIDES = 20;
+// Ellipse perimeters (Ramanujan), plus a little overlap so each loop closes with no visible seam.
+const ellipseLength = (a: number, b: number) => {
+  const h = ((a - b) / (a + b)) ** 2;
+  return Math.PI * (a + b) * (1 + (3 * h) / (10 + Math.sqrt(4 - 3 * h)));
+};
+const OUTER = Math.ceil(ellipseLength(78, 44)) + 8;
+const INNER = Math.ceil(ellipseLength(58, 28)) + 8;
 const calm = Easing.bezier(0.33, 0, 0.2, 1);
 
 function RingSketch({ stage }: { stage: PairingState['stage'] }) {
@@ -63,7 +67,6 @@ function RingSketch({ stage }: { stage: PairingState['stage'] }) {
 
   const outerProps = useAnimatedProps(() => ({ strokeDashoffset: OUTER * (1 - draw.value) }));
   const innerProps = useAnimatedProps(() => ({ strokeDashoffset: INNER * (1 - Math.min(1, draw.value * 1.25)) }));
-  const sideProps = useAnimatedProps(() => ({ strokeDashoffset: SIDES * (1 - Math.max(0, draw.value * 2 - 1)) }));
   const washStyle = useAnimatedStyle(() => ({ opacity: wash.value }));
   const sensor = stage === 'ready' ? t.prayer : failed ? t.danger : t.tint;
   const ink = t.text;
@@ -82,7 +85,6 @@ function RingSketch({ stage }: { stage: PairingState['stage'] }) {
       <Svg width={W} height={H} style={StyleSheet.absoluteFill}>
         <AnimatedEllipse cx={110} cy={78} rx={78} ry={44} fill="none" stroke={ink} strokeWidth={2} strokeDasharray={`${OUTER} ${OUTER}`} animatedProps={outerProps} strokeLinecap="round" />
         <AnimatedEllipse cx={110} cy={70} rx={58} ry={28} fill="none" stroke={ink} strokeWidth={1.5} strokeDasharray={`${INNER} ${INNER}`} animatedProps={innerProps} strokeLinecap="round" />
-        <AnimatedPath d="M32 78 V68 M188 78 V68" stroke={ink} strokeWidth={1.5} strokeDasharray={`${SIDES / 2} ${SIDES}`} animatedProps={sideProps} strokeLinecap="round" />
       </Svg>
     </View>
   );
