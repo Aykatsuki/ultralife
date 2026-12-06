@@ -97,7 +97,7 @@ export default function PrayerScreen() {
               }}
               style={{ borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7, backgroundColor: madhab === m ? t.prayer : 'transparent' }}
             >
-              <Text style={[font.footnote, { fontFamily: fonts.bold, color: madhab === m ? '#fff' : t.textSecondary }]}>{m === 'hanafi' ? 'Hanafi' : 'Shafiʿi'}</Text>
+              <Text style={[font.footnote, { fontFamily: fonts.bold, color: madhab === m ? '#fff' : t.textSecondary }]}>{m === 'hanafi' ? 'Hanafi' : 'Shafi’i'}</Text>
             </Pressable>
           ))}
         </View>
