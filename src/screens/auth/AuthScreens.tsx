@@ -6,7 +6,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { authMessage, useAuth } from '../../lib/auth';
 import { firebaseEnabled } from '../../lib/firebase';
 import { Button, Field, haptic } from '../../components/ui';
-import { font, useTheme } from '../../theme';
+import { font, useTheme, fonts } from '../../theme';
 
 export type AuthStack = { Login: undefined; SignUp: undefined; Forgot: { email?: string } | undefined };
 
@@ -18,7 +18,7 @@ function Layout({ title, subtitle, children }: { title: string; subtitle: string
       <ScrollView contentContainerStyle={{ padding: 24, paddingTop: insets.top + 48, paddingBottom: 40, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: 'center', marginBottom: 32 }}>
           <View style={{ width: 72, height: 72, borderRadius: 20, backgroundColor: t.text, alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
-            <Text style={{ color: t.card, fontSize: 34, fontWeight: '800', letterSpacing: -1 }}>U</Text>
+            <Text style={{ color: t.card, fontSize: 34, fontFamily: fonts.display, letterSpacing: -1 }}>U</Text>
           </View>
           <Text style={[font.largeTitle, { color: t.text, textAlign: 'center' }]}>{title}</Text>
           <Text style={[font.callout, { color: t.textSecondary, textAlign: 'center', marginTop: 6 }]}>{subtitle}</Text>
@@ -47,7 +47,7 @@ function LinkText({ children, onPress }: { children: string; onPress: () => void
   const t = useTheme();
   return (
     <Pressable onPress={onPress} hitSlop={8}>
-      <Text style={[font.subhead, { color: t.tint, fontWeight: '600' }]}>{children}</Text>
+      <Text style={[font.subhead, { color: t.tint, fontFamily: fonts.semibold }]}>{children}</Text>
     </Pressable>
   );
 }

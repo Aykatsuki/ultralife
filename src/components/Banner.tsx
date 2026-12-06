@@ -4,7 +4,7 @@ import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withDelay, withSeq
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { font, springs, useTheme } from '../theme';
+import { font, springs, useTheme, fonts } from '../theme';
 import { haptic } from './ui';
 
 export type BannerMessage = { title: string; body: string; icon?: string; color?: string; onPress?: () => void };
@@ -47,12 +47,12 @@ export default function Banner() {
 
   const card = (
     <View style={{ flexDirection: 'row', alignItems: 'center', padding: 14 }}>
-      <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: msg.color ?? t.success, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: msg.color ?? t.success, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
         <Ionicons name={(msg.icon ?? 'checkmark') as any} size={22} color="#fff" />
       </View>
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row' }}>
-          <Text style={[font.subhead, { color: t.text, fontWeight: '700', flex: 1 }]} numberOfLines={1}>
+          <Text style={[font.subhead, { color: t.text, fontFamily: fonts.bold, flex: 1 }]} numberOfLines={1}>
             {msg.title}
           </Text>
           <Text style={[font.caption, { color: t.textSecondary }]}>now</Text>
@@ -84,10 +84,10 @@ export default function Banner() {
 
 const styles = StyleSheet.create({
   shell: {
-    borderRadius: 22,
+    borderRadius: 28,
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
+    shadowColor: '#4C34A0',
+    shadowOpacity: 0.2,
     shadowRadius: 20,
     shadowOffset: { width: 0, height: 8 },
     elevation: 10,

@@ -4,7 +4,7 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import Compass from './Compass';
 import Ring from './Ring';
-import { haptic, Tap } from './ui';
+import { haptic, PopCheck, Tap } from './ui';
 import { useAuth } from '../lib/auth';
 import { useDoc } from '../lib/data';
 import { fromKey, monthName, todayKey } from '../lib/dates';
@@ -16,7 +16,7 @@ import { useCompass } from '../lib/heading';
 import { angleDiff, countdown, FIVE, nextPrayer, qiblaBearing, shortCountdown, timesFor, useLocation, useNow } from '../lib/prayer';
 import { completion, useTodoDay, useTodoStats } from '../lib/todo';
 import { DiaryDay, Meal, MEALS } from '../lib/types';
-import { font, ringColors, useTheme } from '../theme';
+import { font, ringColors, useTheme, fonts } from '../theme';
 import { ActivityRings, fitColors, LineChart, StageBar } from './fitness';
 import { dayTotals as fitTotals, fitnessGoals, fmtDuration, sleepScore, stressLevel, useFitnessDay } from '../lib/fitness';
 import { useRing } from '../lib/ring/ring';
@@ -31,7 +31,7 @@ function Header({ type, dark, right }: { type: WidgetType; dark?: boolean; right
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
       <Ionicons name={info.icon as any} size={14} color={color} />
-      <Text style={[font.caption, { color, fontWeight: '700', marginLeft: 5, textTransform: 'uppercase', letterSpacing: 0.3, flex: 1 }]} numberOfLines={1}>
+      <Text style={[font.caption, { color, fontFamily: fonts.bold, marginLeft: 5, letterSpacing: 0, flex: 1 }]} numberOfLines={1}>
         {info.name}
       </Text>
       {right}
@@ -52,13 +52,13 @@ function TodayWidget() {
   const d = fromKey(today);
   return (
     <View style={fill}>
-      <Text style={[font.caption, { color: '#FF3B30', fontWeight: '700', textTransform: 'uppercase' }]}>
+      <Text style={[font.caption, { color: t.tint, fontFamily: fonts.bold }]}>
         {d.toLocaleDateString('en-GB', { weekday: 'long' })}
       </Text>
-      <Text style={{ color: t.text, fontSize: 52, fontWeight: '300', letterSpacing: -1.5, marginTop: -2 }}>{d.getDate()}</Text>
+      <Text style={{ color: t.text, fontSize: 52, fontFamily: fonts.displaySemi, letterSpacing: -1.5, marginTop: -2 }}>{d.getDate()}</Text>
       <Text style={[font.subhead, { color: t.textSecondary, marginTop: -4 }]}>{monthName(d.getMonth())}</Text>
       <View style={{ flex: 1 }} />
-      <Text style={[font.footnote, { color: t.text, fontWeight: '600' }]}>{left ? `${left} task${left === 1 ? '' : 's'} left` : 'All clear ✓'}</Text>
+      <Text style={[font.footnote, { color: t.text, fontFamily: fonts.semibold }]}>{left ? `${left} task${left === 1 ? '' : 's'} left` : 'All clear ✓'}</Text>
     </View>
   );
 }
@@ -106,17 +106,11 @@ function TodoWidget({ size, w, h }: WidgetProps) {
           {upcoming.length ? (
             upcoming.slice(0, Math.max(1, max)).map((task) => (
               <View key={task.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: size === 'large' ? 6 : 3 }}>
-                <Tap
-                  onPress={() => {
-                    haptic('success');
-                    update((d) => ({ ...d, tasks: d.tasks.map((x) => (x.id === task.id ? { ...x, done: true } : x)) }));
-                  }}
-                  scaleTo={0.7}
-                  haptics={false}
-                  hitSlop={8}
-                >
-                  <Ionicons name="ellipse-outline" size={size === 'large' ? 22 : 17} color={t.textTertiary} />
-                </Tap>
+                <PopCheck
+                  done={false}
+                  size={size === 'large' ? 22 : 18}
+                  onToggle={() => update((d) => ({ ...d, tasks: d.tasks.map((x) => (x.id === task.id ? { ...x, done: true } : x)) }))}
+                />
                 <Text style={[size === 'large' ? font.callout : font.footnote, { color: t.text, flex: 1, marginLeft: 8 }]} numberOfLines={1}>
                   {task.title}
                 </Text>
@@ -333,10 +327,10 @@ function PrayerWidget({ size }: WidgetProps) {
     return (
       <View style={fill}>
         <Header type="prayer" dark />
-        <Text style={{ color: white, fontSize: 30, fontWeight: '700', letterSpacing: -0.5 }}>{next.name}</Text>
-        <Text style={{ color: white, fontSize: 20, fontWeight: '300' }}>{time}</Text>
+        <Text style={{ color: white, fontSize: 30, fontFamily: fonts.display, letterSpacing: -0.5 }}>{next.name}</Text>
+        <Text style={{ color: white, fontSize: 20, fontFamily: fonts.regular }}>{time}</Text>
         <View style={{ flex: 1 }} />
-        <Text style={[font.subhead, { color: white, fontWeight: '600' }]}>in {shortCountdown(left)}</Text>
+        <Text style={[font.subhead, { color: white, fontFamily: fonts.semibold }]}>in {shortCountdown(left)}</Text>
         {city}
       </View>
     );
@@ -347,7 +341,7 @@ function PrayerWidget({ size }: WidgetProps) {
   return (
     <View style={fill}>
       <Header type="prayer" dark right={city} />
-      <Text style={{ color: white, fontSize: size === 'large' ? 26 : 22, fontWeight: '700', letterSpacing: -0.3 }} numberOfLines={2} adjustsFontSizeToFit>
+      <Text style={{ color: white, fontSize: size === 'large' ? 26 : 22, fontFamily: fonts.bold, letterSpacing: -0.3 }} numberOfLines={2} adjustsFontSizeToFit>
         {countdown(left)} until {next.name}
       </Text>
       <Text style={[font.subhead, { color: dim, marginTop: 2 }]}>
@@ -368,8 +362,8 @@ function PrayerWidget({ size }: WidgetProps) {
                   backgroundColor: isNext ? 'rgba(255,255,255,0.14)' : 'transparent',
                 }}
               >
-                <Text style={[font.callout, { color: isNext ? white : dim, flex: 1, fontWeight: isNext ? '700' : '500' }]}>{n}</Text>
-                <Text style={[font.callout, { color: isNext ? white : dim, fontWeight: isNext ? '700' : '500', fontVariant: ['tabular-nums'] }]}>
+                <Text style={[font.callout, { color: isNext ? white : dim, flex: 1, fontFamily: isNext ? fonts.bold : fonts.medium }]}>{n}</Text>
+                <Text style={[font.callout, { color: isNext ? white : dim, fontFamily: isNext ? fonts.bold : fonts.medium, fontVariant: ['tabular-nums'] }]}>
                   {times[n].toTimeString().slice(0, 5)}
                 </Text>
               </View>
@@ -398,7 +392,7 @@ function QiblaWidget({ size, w, h, active }: WidgetProps) {
       <View style={[fill, { alignItems: 'center' }]}>
         <Header type="qibla" />
         <Compass rotation={rotation} facing={facing} ready={heading != null} qibla={qibla} tolerance={tol} size={c} compact />
-        <Text style={[font.footnote, { color, marginTop: 6, fontWeight: facing ? '700' : '500' }]} numberOfLines={1}>
+        <Text style={[font.footnote, { color, marginTop: 6, fontFamily: facing ? fonts.bold : fonts.medium }]} numberOfLines={1}>
           {hint}
         </Text>
       </View>
@@ -507,7 +501,7 @@ function ActivityWidget({ size, w, h }: WidgetProps) {
   ];
   const row = (label: string, v: string, color: string) => (
     <Text style={[font.footnote, { color: t.textSecondary }]} numberOfLines={1}>
-      <Text style={{ color, fontWeight: '700' }}>{v}</Text> {label}
+      <Text style={{ color, fontFamily: fonts.bold }}>{v}</Text> {label}
     </Text>
   );
   if (size === 'small') {
@@ -542,9 +536,9 @@ function HeartWidget({ size }: WidgetProps) {
   const day = useFitnessDay(todayKey()).data;
   const latest = day?.spot?.hr?.value ?? [...(day?.hr ?? [])].reverse().find((v) => v > 0);
   const big = (v?: number, unit = 'bpm') => (
-    <Text style={{ color: t.text, fontSize: 30, fontWeight: '700', letterSpacing: -0.5 }}>
+    <Text style={{ color: t.text, fontSize: 30, fontFamily: fonts.display, letterSpacing: -0.5 }}>
       {v ?? '—'}
-      <Text style={[font.footnote, { color: t.textSecondary, fontWeight: '500' }]}> {unit}</Text>
+      <Text style={[font.footnote, { color: t.textSecondary, fontFamily: fonts.medium }]}> {unit}</Text>
     </Text>
   );
   if (size === 'small')
@@ -554,7 +548,7 @@ function HeartWidget({ size }: WidgetProps) {
         {big(latest)}
         <Text style={[font.footnote, { color: t.textSecondary }]}>latest</Text>
         <View style={{ flex: 1 }} />
-        <Text style={[font.subhead, { color: fitColors.heart, fontWeight: '600' }]}>{day?.restingHr ? `${day.restingHr} resting` : 'Sync your ring'}</Text>
+        <Text style={[font.subhead, { color: fitColors.heart, fontFamily: fonts.semibold }]}>{day?.restingHr ? `${day.restingHr} resting` : 'Sync your ring'}</Text>
       </View>
     );
   return (
@@ -562,7 +556,7 @@ function HeartWidget({ size }: WidgetProps) {
       <Header type="heart" />
       <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
         <View style={{ flex: 1 }}>{big(latest)}</View>
-        <Text style={[font.subhead, { color: fitColors.heart, fontWeight: '600' }]}>{day?.restingHr ? `${day.restingHr} resting` : ''}</Text>
+        <Text style={[font.subhead, { color: fitColors.heart, fontFamily: fonts.semibold }]}>{day?.restingHr ? `${day.restingHr} resting` : ''}</Text>
       </View>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         {day?.hr?.some((v) => v > 0) ? <LineChart values={day.hr} color={fitColors.heart} height={56} /> : <Text style={[font.footnote, { color: t.textTertiary }]}>Heart rate appears after your ring syncs.</Text>}
@@ -589,7 +583,7 @@ function SleepWidget({ size }: WidgetProps) {
   return (
     <View style={fill}>
       <Header type="sleep" />
-      <Text style={{ color: t.text, fontSize: 28, fontWeight: '700', letterSpacing: -0.5 }}>{fmtDuration(s.total)}</Text>
+      <Text style={{ color: t.text, fontSize: 28, fontFamily: fonts.display, letterSpacing: -0.5 }}>{fmtDuration(s.total)}</Text>
       <Text style={[font.footnote, { color: t.textSecondary }]}>
         Score {score}
         {size === 'wide' ? ` · ${new Date(s.start).toTimeString().slice(0, 5)}–${new Date(s.end).toTimeString().slice(0, 5)}` : ''}
@@ -610,7 +604,7 @@ function StressWidget({ size }: WidgetProps) {
   return (
     <View style={fill}>
       <Header type="stress" />
-      <Text style={{ color: level?.color ?? t.text, fontSize: 30, fontWeight: '700', letterSpacing: -0.5 }}>{latest ?? day?.stressAvg ?? '—'}</Text>
+      <Text style={{ color: level?.color ?? t.text, fontSize: 30, fontFamily: fonts.display, letterSpacing: -0.5 }}>{latest ?? day?.stressAvg ?? '—'}</Text>
       <Text style={[font.footnote, { color: t.textSecondary }]}>{level ? level.label : 'Sync your ring'}{day?.stressAvg && size === 'wide' ? ` · day average ${day.stressAvg}` : ''}</Text>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         {values.some((v) => v > 0) ? (

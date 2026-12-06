@@ -7,7 +7,7 @@ import { useLibrary } from '../../lib/food';
 import { r0, searchBuiltin, searchOnline, BUILTIN_FOODS } from '../../lib/foods';
 import type { FoodItem } from '../../lib/types';
 import type { RootStack } from '../../navigation';
-import { font, radius, useTheme } from '../../theme';
+import { font, radius, useTheme, fonts } from '../../theme';
 
 type Tab = 'search' | 'recent' | 'custom';
 
@@ -107,7 +107,7 @@ export default function AddFoodScreen({ navigation, route }: NativeStackScreenPr
             {tab === 'custom' ? (
               <Pressable onPress={() => navigation.navigate('CustomFood', { meal, date })} style={{ flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: t.card, borderRadius: radius.md, marginBottom: 8 }}>
                 <Ionicons name="create-outline" size={20} color={t.tint} />
-                <Text style={[font.body, { color: t.tint, fontWeight: '600', marginLeft: 10 }]}>Create a food</Text>
+                <Text style={[font.body, { color: t.tint, fontFamily: fonts.semibold, marginLeft: 10 }]}>Create a food</Text>
               </Pressable>
             ) : null}
             {tab === 'search' && !q ? <Text style={[font.footnote, { color: t.textSecondary, margin: 4 }]}>COMMON FOODS</Text> : null}

@@ -30,7 +30,7 @@ import PairingCard from '../../components/PairingCard';
 import { showBanner } from '../../components/Banner';
 import type { RealtimeKind } from '../../lib/ring/protocol';
 import type { WeightEntry } from '../../lib/types';
-import { font, useTheme } from '../../theme';
+import { font, useTheme, fonts } from '../../theme';
 
 const clock = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
 const ago = (ms?: number) => {
@@ -322,10 +322,10 @@ function RingStat({ label, value, goal, color }: { label: string; value: string;
   const t = useTheme();
   return (
     <View>
-      <Text style={[font.caption, { color, fontWeight: '700', textTransform: 'uppercase' }]}>{label}</Text>
-      <Text style={{ color: t.text, fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] }}>
+      <Text style={[font.caption, { color, fontFamily: fonts.bold, textTransform: 'uppercase' }]}>{label}</Text>
+      <Text style={{ color: t.text, fontSize: 20, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] }}>
         {value}
-        <Text style={[font.footnote, { color: t.textSecondary, fontWeight: '500' }]}>{goal}</Text>
+        <Text style={[font.footnote, { color: t.textSecondary, fontFamily: fonts.medium }]}>{goal}</Text>
       </Text>
     </View>
   );
@@ -335,7 +335,7 @@ function SmallLink({ title, onPress }: { title: string; onPress: () => void }) {
   const t = useTheme();
   return (
     <Pressable onPress={onPress} hitSlop={10}>
-      <Text style={[font.subhead, { color: t.tint, fontWeight: '600' }]}>{title}</Text>
+      <Text style={[font.subhead, { color: t.tint, fontFamily: fonts.semibold }]}>{title}</Text>
     </Pressable>
   );
 }
@@ -348,7 +348,7 @@ function RingPill({ onPress }: { onPress: () => void }) {
   return (
     <Tap onPress={onPress} scaleTo={0.92} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.card, borderRadius: 18, height: 36, paddingHorizontal: 12, marginLeft: 8 }}>
       {busy ? <ActivityIndicator size="small" /> : <Ionicons name={on ? 'radio-button-on' : 'ellipse-outline'} size={16} color={on ? t.success : t.textTertiary} />}
-      <Text style={[font.footnote, { color: t.text, fontWeight: '600', marginLeft: 6 }]}>
+      <Text style={[font.footnote, { color: t.text, fontFamily: fonts.semibold, marginLeft: 6 }]}>
         {r.device ? (r.battery != null ? `${r.battery}%` : 'Ring') : 'Add ring'}
       </Text>
     </Tap>
@@ -419,9 +419,9 @@ function StressCard({ day, isToday }: { day?: FitnessDay | null; isToday: boolea
       <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
         <View style={{ flex: 1 }}>
           <Text style={[font.caption, { color: t.textSecondary }]}>{latest ? 'Latest' : 'Today'}</Text>
-          <Text style={{ color: level?.color ?? t.text, fontSize: 30, fontWeight: '700', letterSpacing: -0.5 }}>
+          <Text style={{ color: level?.color ?? t.text, fontSize: 30, fontFamily: fonts.display, letterSpacing: -0.5 }}>
             {latest ?? avg ?? '—'}
-            {level ? <Text style={[font.subhead, { color: t.textSecondary, fontWeight: '500' }]}> {level.label}</Text> : null}
+            {level ? <Text style={[font.subhead, { color: t.textSecondary, fontFamily: fonts.medium }]}> {level.label}</Text> : null}
           </Text>
         </View>
         <Stat label="Day average" value={avg ? String(avg) : '—'} />
@@ -603,7 +603,7 @@ function RingSheet({ visible, onClose }: { visible: boolean; onClose: () => void
                   <Text style={[font.headline, { color: t.text }]}>{r.device.name}</Text>
                   {r.demo ? (
                     <View style={{ backgroundColor: t.tint + '22', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, marginLeft: 8 }}>
-                      <Text style={[font.caption, { color: t.tint, fontWeight: '700' }]}>DEMO</Text>
+                      <Text style={[font.caption, { color: t.tint, fontFamily: fonts.bold }]}>DEMO</Text>
                     </View>
                   ) : null}
                 </View>
@@ -650,10 +650,10 @@ function RingSheet({ visible, onClose }: { visible: boolean; onClose: () => void
                 <Pressable onPress={() => doPair(f)} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 0.5, borderBottomColor: t.separator }}>
                   <Ionicons name={f.likely ? 'ellipse' : 'bluetooth'} size={18} color={f.likely ? t.tint : t.textTertiary} style={{ marginRight: 10 }} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[font.body, { color: t.text, fontWeight: f.likely ? '600' : '400' }]}>{f.name}</Text>
+                    <Text style={[font.body, { color: t.text, fontFamily: f.likely ? fonts.semibold : fonts.regular }]}>{f.name}</Text>
                     <Text style={[font.caption, { color: t.textTertiary }]}>{f.likely ? 'Looks like a smart ring' : 'Other device'} · signal {f.rssi}</Text>
                   </View>
-                  <Text style={[font.subhead, { color: f.likely ? t.tint : t.textTertiary, fontWeight: '600' }]}>Connect</Text>
+                  <Text style={[font.subhead, { color: f.likely ? t.tint : t.textTertiary, fontFamily: fonts.semibold }]}>Connect</Text>
                 </Pressable>
               </Animated.View>
             ))}

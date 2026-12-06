@@ -1,10 +1,12 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
-import Svg, { Circle } from 'react-native-svg';
-import { ringColors, useTheme } from '../theme';
+import Animated, { useAnimatedProps, useSharedValue, withSpring } from 'react-native-reanimated';
+import Svg, { Circle, Defs, Line, Pattern, Rect } from 'react-native-svg';
+import { Wobble } from './ui';
+import { ringColors, useTheme, fonts } from '../theme';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+let hatchSeq = 0;
 
 type Props = {
   value: number;              // current amount
@@ -29,16 +31,27 @@ export default function Ring({ value, goal, color, size = 120, stroke = 12, labe
 
   const progress = useSharedValue(0);
   useEffect(() => {
-    progress.value = withTiming(shown, { duration: 1000, easing: Easing.bezier(0.22, 1, 0.36, 1) });
+    // fills like liquid: a soft spring that overshoots a touch, then settles
+    progress.value = withSpring(shown, { damping: 12, stiffness: 70, mass: 1 });
   }, [shown, progress]);
 
   const animatedProps = useAnimatedProps(() => ({ strokeDashoffset: c * (1 - progress.value) }));
-  const stroked = over ? ringColors.over : color;
+  const hatchId = useRef(`hatch${++hatchSeq}`).current;
+  // Over target: red, diagonally hatched (so it reads without colour too) and wobbling.
+  const stroked = over ? `url(#${hatchId})` : color;
 
   return (
-    <View style={{ width: size, height: size }}>
+    <Wobble active={over} style={{ width: size, height: size }}>
       <Svg width={size} height={size}>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke={over ? ringColors.over + '33' : t.track} strokeWidth={stroke} fill="none" />
+        {over ? (
+          <Defs>
+            <Pattern id={hatchId} patternUnits="userSpaceOnUse" width={7} height={7} patternTransform="rotate(45)">
+              <Rect x={0} y={0} width={7} height={7} fill={ringColors.over} />
+              <Line x1={0} y1={0} x2={0} y2={7} stroke="#fff" strokeOpacity={0.45} strokeWidth={4} />
+            </Pattern>
+          </Defs>
+        ) : null}
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={over ? ringColors.over + '33' : /^#[0-9a-f]{6}$/i.test(color) ? color + '26' : t.track} strokeWidth={stroke} fill="none" />
         <AnimatedCircle
           cx={size / 2}
           cy={size / 2}
@@ -54,7 +67,7 @@ export default function Ring({ value, goal, color, size = 120, stroke = 12, labe
       </Svg>
       <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
         <Text
-          style={{ color: over ? ringColors.over : t.text, fontSize: labelSize ?? size * 0.2, fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] }}
+          style={{ color: over ? ringColors.over : t.text, fontSize: labelSize ?? size * 0.2, fontFamily: fonts.bold, letterSpacing: -0.5, fontVariant: ['tabular-nums'] }}
           numberOfLines={1}
           adjustsFontSizeToFit
         >
@@ -66,7 +79,7 @@ export default function Ring({ value, goal, color, size = 120, stroke = 12, labe
           </Text>
         ) : null}
       </View>
-    </View>
+    </Wobble>
   );
 }
 

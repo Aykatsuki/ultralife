@@ -9,7 +9,7 @@ import { listAllUsers } from '../lib/data';
 import { firebaseEnabled } from '../lib/firebase';
 import { notifyPrefs, NotifyPrefs, Profile } from '../lib/types';
 import type { RootStack } from '../navigation';
-import { font, useTheme } from '../theme';
+import { font, useTheme, fonts } from '../theme';
 
 export function SettingsScreen({ navigation }: NativeStackScreenProps<RootStack, 'Settings'>) {
   const t = useTheme();
@@ -34,14 +34,14 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<RootStack,
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 16, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
       <View style={{ alignItems: 'center', marginVertical: 16 }}>
         <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: t.text, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: t.card, fontSize: 32, fontWeight: '700' }}>{(profile?.name || 'U')[0].toUpperCase()}</Text>
+          <Text style={{ color: t.card, fontSize: 32, fontFamily: fonts.display }}>{(profile?.name || 'U')[0].toUpperCase()}</Text>
         </View>
         <Text style={[font.title, { color: t.text, marginTop: 10 }]}>{profile?.name}</Text>
         <Text style={[font.subhead, { color: t.textSecondary }]}>{user?.email}</Text>
         {isAdmin ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.tint + '1F', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, marginTop: 8 }}>
             <Ionicons name="shield-checkmark" size={14} color={t.tint} />
-            <Text style={[font.caption, { color: t.tint, marginLeft: 4, fontWeight: '700' }]}>ADMIN</Text>
+            <Text style={[font.caption, { color: t.tint, marginLeft: 4, fontFamily: fonts.bold }]}>ADMIN</Text>
           </View>
         ) : null}
       </View>
@@ -129,7 +129,7 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<RootStack,
         </Text>
       </Card>
 
-      <Text style={[font.footnote, { color: t.textTertiary, textAlign: 'center', marginTop: 28 }]}>UltraLife 1.0</Text>
+      <Text style={[font.footnote, { color: t.textTertiary, textAlign: 'center', marginTop: 28 }]}>UltraLife · Prototype 2 (v0.2.0)</Text>
     </ScrollView>
   );
 }
@@ -178,7 +178,7 @@ export function AdminScreen() {
           users.map((u, i) => (
             <View key={u.uid} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: i === users.length - 1 ? 0 : 0.5, borderBottomColor: t.separator }}>
               <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: t.cardAlt, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
-                <Text style={{ color: t.text, fontWeight: '700' }}>{(u.name || u.email || '?')[0].toUpperCase()}</Text>
+                <Text style={{ color: t.text, fontFamily: fonts.bold }}>{(u.name || u.email || '?')[0].toUpperCase()}</Text>
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[font.body, { color: t.text }]} numberOfLines={1}>{u.name}</Text>

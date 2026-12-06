@@ -18,6 +18,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import Animated, {
+  cancelAnimation,
   Easing,
   Extrapolation,
   interpolate,
@@ -25,6 +26,9 @@ import Animated, {
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -33,7 +37,7 @@ import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { font, radius, springs, useTheme } from '../theme';
+import { clay, font, radius, springs, useTheme, fonts } from '../theme';
 
 export const haptic = (kind: 'light' | 'medium' | 'success' | 'warning' | 'select' = 'light') => {
   if (kind === 'success') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -93,24 +97,7 @@ export function Tap({
 
 export function Card({ style, children }: { style?: StyleProp<ViewStyle>; children: React.ReactNode }) {
   const t = useTheme();
-  return (
-    <View
-      style={[
-        {
-          backgroundColor: t.card,
-          borderRadius: radius.lg,
-          padding: 16,
-          shadowColor: '#000',
-          shadowOpacity: t.dark ? 0 : 0.05,
-          shadowRadius: 14,
-          shadowOffset: { width: 0, height: 4 },
-        },
-        style,
-      ]}
-    >
-      {children}
-    </View>
-  );
+  return <View style={[{ backgroundColor: t.card, borderRadius: radius.lg, padding: 18 }, clay(t), style]}>{children}</View>;
 }
 
 /* ---------------------------------------------------------------- Screen */
@@ -126,8 +113,10 @@ export function Screen({
   children,
   scroll = true,
   contentStyle,
+  bg,
   ...rest
 }: {
+  bg?: string;
   title?: string;
   subtitle?: string;
   right?: React.ReactNode;
@@ -156,7 +145,7 @@ export function Screen({
     <View style={styles.header}>
       <Animated.View style={[{ flex: 1, transformOrigin: 'left center' } as any, scroll ? largeStyle : null]}>
         {subtitle ? (
-          <Text style={[font.footnote, { color: t.textSecondary, textTransform: 'uppercase', fontWeight: '600', letterSpacing: 0.2 }]} numberOfLines={1}>
+          <Text style={[font.footnote, { color: t.textSecondary, fontFamily: fonts.semibold }]} numberOfLines={1}>
             {subtitle}
           </Text>
         ) : null}
@@ -170,14 +159,14 @@ export function Screen({
 
   if (!scroll)
     return (
-      <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top + 8 }}>
+      <View style={{ flex: 1, backgroundColor: bg ?? t.bg, paddingTop: insets.top + 8 }}>
         <View style={{ paddingHorizontal: 16 }}>{header}</View>
         <View style={[{ flex: 1 }, contentStyle]}>{children}</View>
       </View>
     );
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg }}>
+    <View style={{ flex: 1, backgroundColor: bg ?? t.bg }}>
       <Animated.ScrollView
         onScroll={onScroll}
         scrollEventThrottle={16}
@@ -195,7 +184,7 @@ export function Screen({
           {Platform.OS === 'ios' ? (
             <BlurView tint={t.dark ? 'dark' : 'light'} intensity={80} style={StyleSheet.absoluteFill} />
           ) : (
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: t.bg, opacity: 0.97 }]} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: bg ?? t.bg, opacity: 0.97 }]} />
           )}
           <Animated.Text style={[font.headline, { color: t.text, position: 'absolute', bottom: 12, alignSelf: 'center' }, barTitle]} numberOfLines={1}>
             {title}
@@ -210,7 +199,7 @@ export function SectionTitle({ children, right }: { children: React.ReactNode; r
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 26, marginBottom: 8, paddingHorizontal: 4 }}>
-      <Text style={[font.title, { color: t.text, flex: 1, fontSize: 20 }]}>{children}</Text>
+      <Text style={[font.title, { color: t.text, flex: 1, fontSize: 22 }]}>{children}</Text>
       {right}
     </View>
   );
@@ -236,7 +225,7 @@ export function Button({
   small?: boolean;
 }) {
   const t = useTheme();
-  const bg = kind === 'primary' ? t.tint : kind === 'danger' ? t.danger : kind === 'secondary' ? t.cardAlt : 'transparent';
+  const bg = kind === 'primary' ? t.tint : kind === 'danger' ? t.danger : kind === 'secondary' ? t.tintSoft : 'transparent';
   const fg = kind === 'primary' || kind === 'danger' ? '#fff' : kind === 'plain' ? t.danger : t.tint;
   return (
     <Tap
@@ -244,8 +233,8 @@ export function Button({
       style={[
         {
           backgroundColor: bg,
-          height: small ? 34 : 50,
-          borderRadius: small ? 17 : radius.md,
+          height: small ? 36 : 54,
+          borderRadius: radius.pill,
           alignItems: 'center',
           justifyContent: 'center',
           paddingHorizontal: small ? 14 : 20,
@@ -254,7 +243,7 @@ export function Button({
         style,
       ]}
     >
-      {loading ? <ActivityIndicator color={fg} /> : <Text style={[font.headline, { color: fg, fontSize: small ? 15 : 17 }]}>{title}</Text>}
+      {loading ? <ActivityIndicator color={fg} /> : <Text style={[font.headline, { color: fg, fontSize: small ? 14 : 16 }]}>{title}</Text>}
     </Tap>
   );
 }
@@ -266,7 +255,7 @@ export function Field({ label, style, ...props }: TextInputProps & { label?: str
       {label ? <Text style={[font.footnote, { color: t.textSecondary, marginBottom: 6, marginLeft: 4 }]}>{label}</Text> : null}
       <TextInput
         placeholderTextColor={t.textTertiary}
-        style={[font.body, { backgroundColor: t.cardAlt, color: t.text, borderRadius: radius.md, paddingHorizontal: 14, height: 50 }, style]}
+        style={[font.body, { backgroundColor: t.cardAlt, color: t.text, borderRadius: radius.md, paddingHorizontal: 18, height: 54 }, style]}
         {...props}
       />
     </View>
@@ -288,7 +277,7 @@ export function Segmented<T extends string>({
   const t = useTheme();
   const [w, setW] = useState(0);
   const idx = Math.max(0, options.findIndex((o) => o.value === value));
-  const segW = w ? (w - 4) / options.length : 0;
+  const segW = w ? (w - 6) / options.length : 0;
   const x = useSharedValue(0);
   const placed = useRef(false);
   useEffect(() => {
@@ -296,23 +285,23 @@ export function Segmented<T extends string>({
     if (!placed.current) {
       x.value = idx * segW;
       placed.current = true;
-    } else x.value = withSpring(idx * segW, springs.snappy);
+    } else x.value = withSpring(idx * segW, springs.jelly);
   }, [idx, segW, x]);
   const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 
   return (
-    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[{ flexDirection: 'row', backgroundColor: t.cardAlt, borderRadius: 10, padding: 2 }, style]}>
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[{ flexDirection: 'row', backgroundColor: t.cardAlt, borderRadius: radius.pill, padding: 3 }, style]}>
       {segW ? (
         <Animated.View
           style={[
             {
               position: 'absolute',
-              top: 2,
-              bottom: 2,
-              left: 2,
+              top: 3,
+              bottom: 3,
+              left: 3,
               width: segW,
-              borderRadius: 8,
-              backgroundColor: t.dark ? '#636366' : '#fff',
+              borderRadius: radius.pill,
+              backgroundColor: t.tint,
               shadowColor: '#000',
               shadowOpacity: 0.12,
               shadowRadius: 4,
@@ -333,9 +322,9 @@ export function Segmented<T extends string>({
               haptic('select');
               onChange(o.value);
             }}
-            style={{ flex: 1, paddingVertical: 7, alignItems: 'center' }}
+            style={{ flex: 1, paddingVertical: 8, alignItems: 'center' }}
           >
-            <Text style={[font.footnote, { color: t.text, fontWeight: active ? '600' : '500' }]} numberOfLines={1}>
+            <Text style={[font.footnote, { color: active ? '#fff' : t.textSecondary, fontFamily: active ? fonts.bold : fonts.semibold }]} numberOfLines={1}>
               {o.label}
             </Text>
           </Pressable>
@@ -437,7 +426,7 @@ export function IconButton({
     <Tap
       onPress={onPress}
       scaleTo={0.86}
-      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: filled ? t.card : 'transparent', alignItems: 'center', justifyContent: 'center' }}
+      style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: filled ? t.card : 'transparent', alignItems: 'center', justifyContent: 'center' }, filled ? clay(t) : null]}
     >
       <Ionicons name={icon} size={size * 0.52} color={color ?? t.tint} />
     </Tap>
@@ -507,9 +496,9 @@ export function Sheet({
           <Animated.View
             style={[
               {
-                backgroundColor: t.dark ? '#1C1C1E' : '#fff',
-                borderTopLeftRadius: 28,
-                borderTopRightRadius: 28,
+                backgroundColor: t.card,
+                borderTopLeftRadius: 40,
+                borderTopRightRadius: 40,
                 paddingBottom: insets.bottom + 16,
                 maxHeight: H * 0.9,
               },
@@ -518,10 +507,10 @@ export function Sheet({
           >
             <GestureDetector gesture={pan}>
               <View style={{ paddingTop: 8, paddingBottom: 6, paddingHorizontal: 16 }}>
-                <View style={{ alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: t.textTertiary, opacity: 0.5, marginBottom: 10 }} />
+                <View style={{ alignSelf: 'center', width: 44, height: 6, borderRadius: 3, backgroundColor: t.separator, marginBottom: 10 }} />
                 {title || right ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 32 }}>
-                    <Text style={[font.headline, { color: t.text, flex: 1, fontSize: 19 }]}>{title}</Text>
+                    <Text style={[font.title, { color: t.text, flex: 1, fontSize: 22 }]}>{title}</Text>
                     {right}
                   </View>
                 ) : null}
@@ -539,3 +528,92 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: 14, paddingHorizontal: 4 },
   bar: { position: 'absolute', top: 0, left: 0, right: 0, borderBottomWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
 });
+
+/* ---------------------------------------------------------------- Pebble extras */
+
+const DROPS = [
+  [-1, -0.6], [1, -0.7], [0.2, 1], [-0.9, 0.6], [0.95, 0.45], [0, -1],
+];
+
+/**
+ * Round checkbox. Ticking it squashes the bubble, springs it back with a jelly
+ * overshoot and pops it into droplets that fly out and fade.
+ */
+export function PopCheck({ done, onToggle, size = 24, color }: { done: boolean; onToggle: () => void; size?: number; color?: string }) {
+  const t = useTheme();
+  const c = color ?? t.tint;
+  const s = useSharedValue(1);
+  const burst = useSharedValue(1);
+  const fillV = useSharedValue(done ? 1 : 0);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    fillV.value = withTiming(done ? 1 : 0, { duration: 160 });
+    if (done) {
+      s.value = withSequence(withTiming(0.6, { duration: 90 }), withSpring(1, springs.jelly));
+      burst.value = 0;
+      burst.value = withTiming(1, { duration: 520, easing: Easing.out(Easing.cubic) });
+    } else s.value = withSequence(withTiming(0.85, { duration: 80 }), withSpring(1, springs.bouncy));
+  }, [done, s, burst, fillV]);
+  const bubble = useAnimatedStyle(() => ({ transform: [{ scale: s.value }], backgroundColor: fillV.value > 0.5 ? c : 'transparent', borderColor: c }));
+  const tick = useAnimatedStyle(() => ({ opacity: fillV.value, transform: [{ scale: 0.4 + fillV.value * 0.6 }] }));
+  return (
+    <Pressable onPress={() => { haptic(done ? 'light' : 'success'); onToggle(); }} hitSlop={10} style={{ width: size, height: size }}>
+      {DROPS.map(([dx, dy], i) => (
+        <Drop key={i} dx={dx} dy={dy} burst={burst} color={c} size={size} />
+      ))}
+      <Animated.View style={[{ width: size, height: size, borderRadius: size / 2, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center' }, bubble]}>
+        <Animated.View style={tick}>
+          <Ionicons name="checkmark" size={size * 0.62} color="#fff" />
+        </Animated.View>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function Drop({ dx, dy, burst, color, size }: { dx: number; dy: number; burst: any; color: string; size: number }) {
+  const style = useAnimatedStyle(() => {
+    const b = burst.value;
+    return {
+      opacity: b < 1 ? 1 - b : 0,
+      transform: [{ translateX: dx * size * 0.95 * b }, { translateY: dy * size * 0.95 * b }, { scale: 1 - b * 0.5 }],
+    };
+  });
+  const d = size * 0.3;
+  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: (size - d) / 2, top: (size - d) / 2, width: d, height: d, borderRadius: d / 2, backgroundColor: color }, style]} />;
+}
+
+/** Gently floats its children up and down, like a bubble resting on water. */
+export function Bob({ children, delay = 0, amount = 5, style, active = true }: { children: React.ReactNode; delay?: number; amount?: number; style?: StyleProp<ViewStyle>; active?: boolean }) {
+  const v = useSharedValue(0);
+  useEffect(() => {
+    if (active) v.value = withDelay(delay, withRepeat(withTiming(1, { duration: 1700, easing: Easing.inOut(Easing.sin) }), -1, true));
+    else {
+      cancelAnimation(v);
+      v.value = withTiming(0, { duration: 200 });
+    }
+  }, [active, delay, v]);
+  const a = useAnimatedStyle(() => ({ transform: [{ translateY: -amount * v.value }, { scaleX: 1 + 0.015 * v.value }, { scaleY: 1 - 0.015 * v.value }] }));
+  return <Animated.View style={[style, a]}>{children}</Animated.View>;
+}
+
+/** Wobbles horizontally forever — used on anything that's over target. */
+export function Wobble({ children, active = true, style }: { children: React.ReactNode; active?: boolean; style?: StyleProp<ViewStyle> }) {
+  const v = useSharedValue(0);
+  useEffect(() => {
+    if (active)
+      v.value = withRepeat(
+        withSequence(withTiming(1, { duration: 150 }), withTiming(-0.6, { duration: 150 }), withTiming(0.3, { duration: 150 }), withTiming(0, { duration: 150 }), withDelay(900, withTiming(0, { duration: 0 }))),
+        -1,
+      );
+    else {
+      cancelAnimation(v);
+      v.value = 0;
+    }
+  }, [active, v]);
+  const a = useAnimatedStyle(() => ({ transform: [{ scaleX: 1 + v.value * 0.04 }, { scaleY: 1 - v.value * 0.03 }] }));
+  return <Animated.View style={[style, a]}>{children}</Animated.View>;
+}

@@ -11,7 +11,7 @@ import { useDoc } from '../lib/data';
 import { greeting, longLabel, todayKey } from '../lib/dates';
 import { DEFAULT_LAYOUT, sanitize, WidgetItem, WidgetSize, WidgetType, WIDGET_INFO } from '../lib/dashboard';
 import { useNow } from '../lib/prayer';
-import { font, useTheme } from '../theme';
+import { font, useTheme, fonts } from '../theme';
 
 const SIZE_LABEL: Record<WidgetSize, string> = { small: 'Small', wide: 'Wide', large: 'Large' };
 
@@ -77,15 +77,18 @@ export default function DashboardScreen() {
       </Tap>
     </Animated.View>
   ) : (
-    <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)}>
-      <Tap onPress={() => nav.navigate('Settings')} scaleTo={0.88} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: t.text, alignItems: 'center', justifyContent: 'center', marginLeft: 8 }}>
-        <Text style={{ color: t.card, fontWeight: '700', fontSize: 16 }}>{(firstName || 'U')[0].toUpperCase()}</Text>
+    <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <Tap onPress={() => { haptic('medium'); setEdit(true); }} scaleTo={0.9} style={{ height: 38, borderRadius: 19, backgroundColor: t.card, paddingHorizontal: 15, justifyContent: 'center' }}>
+        <Text style={[font.headline, { color: t.tint, fontSize: 14 }]}>Edit</Text>
+      </Tap>
+      <Tap onPress={() => nav.navigate('Settings')} scaleTo={0.88} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: t.tint, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: '#fff', fontFamily: fonts.display, fontSize: 17 }}>{(firstName || 'U')[0].toUpperCase()}</Text>
       </Tap>
     </Animated.View>
   );
 
   return (
-    <Screen title={`${greeting(now)}${firstName ? `, ${firstName}` : ''}`} subtitle={longLabel(todayKey())} right={right}>
+    <Screen title={firstName ? `Hey ${firstName}` : greeting(now)} subtitle={`${firstName ? `${greeting(now)} · ` : ''}${longLabel(todayKey())}`} right={right}>
       {items ? (
         <WidgetGrid
           items={items}
@@ -109,7 +112,7 @@ export default function DashboardScreen() {
       ) : null}
 
       <Text style={[font.footnote, { color: t.textTertiary, textAlign: 'center', marginTop: 14 }]}>
-        {edit ? 'Drag to move · drag ⤢ to resize · tap ⊖ to remove' : 'Hold any widget to edit your dashboard'}
+        {edit ? 'Drag to move · drag ⤢ to resize · tap ⊖ to remove · + to add' : 'Hold any widget, or tap Edit, to add, remove and resize widgets'}
       </Text>
 
       <Sheet visible={gallery} onClose={() => setGallery(false)} title="Add a Widget">
@@ -119,7 +122,7 @@ export default function DashboardScreen() {
               const info = WIDGET_INFO[type];
               return (
                 <View key={type} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 0.5, borderBottomColor: t.separator }}>
-                  <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: info.color + '22', alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+                  <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: info.color + '22', alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
                     <Ionicons name={info.icon as any} size={22} color={info.color} />
                   </View>
                   <View style={{ flex: 1 }}>
@@ -127,8 +130,8 @@ export default function DashboardScreen() {
                     <Text style={[font.footnote, { color: t.textSecondary }]}>{info.description}</Text>
                     <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                       {info.sizes.map((s) => (
-                        <Tap key={s} onPress={() => add(type, s)} scaleTo={0.9} style={{ backgroundColor: t.tint + '18', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}>
-                          <Text style={[font.footnote, { color: t.tint, fontWeight: '600' }]}>+ {SIZE_LABEL[s]}</Text>
+                        <Tap key={s} onPress={() => add(type, s)} scaleTo={0.9} style={{ backgroundColor: t.tintSoft, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7 }}>
+                          <Text style={[font.footnote, { color: t.tint, fontFamily: fonts.semibold }]}>+ {SIZE_LABEL[s]}</Text>
                         </Tap>
                       ))}
                     </View>

@@ -13,7 +13,7 @@ import { todayKey } from '../../lib/dates';
 import { patchFitness, workoutKcal, WORKOUTS, WorkoutType } from '../../lib/fitness';
 import { ringSupported, streamHeartRate, useRing } from '../../lib/ring/ring';
 import type { RootStack } from '../../navigation';
-import { font } from '../../theme';
+import { font, fonts } from '../../theme';
 import { WorkoutTypePicker } from './FitnessScreen';
 
 const ZONES = [
@@ -152,16 +152,16 @@ export default function WorkoutScreen({ navigation }: NativeStackScreenProps<Roo
       ) : null}
 
       <View style={{ flex: 1, justifyContent: 'center' }}>
-        <Text style={{ color: fitColors.workout, fontSize: 76, fontWeight: '300', fontVariant: ['tabular-nums'], letterSpacing: -2 }}>{timer(seconds)}</Text>
+        <Text style={{ color: fitColors.workout, fontSize: 76, fontFamily: fonts.displaySemi, fontVariant: ['tabular-nums'], letterSpacing: -2 }}>{timer(seconds)}</Text>
         <View style={{ flexDirection: 'row', marginTop: 18 }}>
           <View style={{ flex: 1 }}>
             <Text style={[font.footnote, { color: '#8E8E93' }]}>ACTIVE KCAL</Text>
-            <Text style={{ color: fitColors.move, fontSize: 40, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{kcal}</Text>
+            <Text style={{ color: fitColors.move, fontSize: 40, fontFamily: fonts.displaySemi, fontVariant: ['tabular-nums'] }}>{kcal}</Text>
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[font.footnote, { color: '#8E8E93' }]}>HEART RATE</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={{ color: '#fff', fontSize: 40, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{hr ?? '--'}</Text>
+              <Text style={{ color: '#fff', fontSize: 40, fontFamily: fonts.displaySemi, fontVariant: ['tabular-nums'] }}>{hr ?? '--'}</Text>
               <Animated.View style={[{ marginLeft: 8 }, heartStyle]}>
                 <Ionicons name="heart" size={26} color={fitColors.heart} />
               </Animated.View>

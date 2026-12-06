@@ -1,17 +1,22 @@
-import React, { useEffect } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { BlurView } from 'expo-blur';
+import { useFonts } from 'expo-font';
+import { BricolageGrotesque_600SemiBold, BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque';
+import { PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans';
+import { DMMono_400Regular, DMMono_500Medium } from '@expo-google-fonts/dm-mono';
+import { NotoNaskhArabic_500Medium } from '@expo-google-fonts/noto-naskh-arabic';
+import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { AuthProvider, useAuth } from './src/lib/auth';
 import { navigationRef, NotificationsManager } from './src/lib/notifications';
-import { springs, useTheme } from './src/theme';
+import { springs, useTheme, fonts } from './src/theme';
 import { haptic } from './src/components/ui';
 import Banner from './src/components/Banner';
 import type { RootStack, TabsParams } from './src/navigation';
@@ -46,42 +51,107 @@ const TAB_ICONS: Record<keyof TabsParams, [any, any]> = {
 };
 
 /** Tab icon that does a small spring "pop" when selected. */
-function TabIcon({ name, focused, color, size }: { name: keyof TabsParams; focused: boolean; color: string; size: number }) {
+function TabIcon({ name, focused, color }: { name: keyof TabsParams; focused: boolean; color: string }) {
   const s = useSharedValue(1);
   useEffect(() => {
-    if (focused) s.value = withSequence(withTiming(0.82, { duration: 90 }), withSpring(1, springs.bouncy));
+    if (focused) s.value = withSequence(withTiming(0.7, { duration: 90 }), withSpring(1, springs.jelly));
   }, [focused, s]);
   const style = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
   return (
     <Animated.View style={style}>
-      <Ionicons name={TAB_ICONS[name][focused ? 0 : 1]} size={size - 2} color={color} />
+      <Ionicons name={TAB_ICONS[name][focused ? 0 : 1]} size={23} color={color} />
     </Animated.View>
   );
 }
 
-function MainTabs() {
+const BLOB = 50;
+
+/**
+ * Pebble tab bar: a floating dark pill. The active tab sits in a coloured bubble that
+ * slides between tabs on a jelly spring and stretches as it travels (a gooey blob).
+ */
+function PebbleTabBar({ state, navigation, descriptors }: BottomTabBarProps) {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const [w, setW] = useState(0);
+  const n = state.routes.length;
+  const itemW = w ? (w - 12) / n : 0;
+  const x = useSharedValue(0);
+  const stretch = useSharedValue(1);
+  const placed = React.useRef(false);
+  const active = state.routes[state.index].name as keyof TabsParams;
+  const blobColor = active === 'Prayer' ? t.prayer : active === 'Food' ? '#FF8A3D' : t.tint;
+  useEffect(() => {
+    if (!itemW) return;
+    const to = 6 + state.index * itemW + (itemW - BLOB) / 2;
+    if (!placed.current) {
+      x.value = to;
+      placed.current = true;
+      return;
+    }
+    x.value = withSpring(to, springs.jelly);
+    stretch.value = withSequence(withTiming(1.45, { duration: 110 }), withSpring(1, springs.jelly));
+  }, [state.index, itemW, x, stretch]);
+  const blob = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { scaleX: stretch.value }, { scaleY: 1 - (stretch.value - 1) * 0.3 }] }));
+
   return (
-    <Tabs.Navigator
-      screenListeners={{ tabPress: () => haptic('select') }}
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarActiveTintColor: t.tint,
-        tabBarInactiveTintColor: t.textTertiary,
-        tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
-        tabBarItemStyle: { paddingHorizontal: 0 },
-        animation: 'fade',
-        tabBarStyle: {
-          position: 'absolute',
-          borderTopColor: t.separator,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          backgroundColor: Platform.OS === 'ios' ? 'transparent' : t.dark ? 'rgba(18,18,20,0.98)' : 'rgba(250,250,252,0.98)',
-          elevation: 0,
-        },
-        tabBarBackground: () => (Platform.OS === 'ios' ? <BlurView tint={t.dark ? 'dark' : 'light'} intensity={90} style={StyleSheet.absoluteFill} /> : null),
-        tabBarIcon: ({ focused, color, size }) => <TabIcon name={route.name} focused={focused} color={color} size={size} />,
-      })}
+    <View
+      onLayout={(e) => setW(e.nativeEvent.layout.width)}
+      style={{
+        position: 'absolute',
+        left: 16,
+        right: 16,
+        bottom: Math.max(insets.bottom, 10) + 6,
+        height: 64,
+        borderRadius: 32,
+        backgroundColor: t.tabBar,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 6,
+        shadowColor: t.shadow,
+        shadowOpacity: 0.28,
+        shadowRadius: 20,
+        shadowOffset: { width: 0, height: 10 },
+        elevation: 12,
+      }}
     >
+      {itemW ? (
+        <Animated.View
+          style={[
+            { position: 'absolute', left: 0, top: 7, width: BLOB, height: BLOB, borderRadius: BLOB / 2, backgroundColor: blobColor, shadowColor: blobColor, shadowOpacity: 0.55, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+            blob,
+          ]}
+        />
+      ) : null}
+      {state.routes.map((route, i) => {
+        const focused = state.index === i;
+        const { options } = descriptors[route.key];
+        return (
+          <Pressable
+            key={route.key}
+            accessibilityRole="tab"
+            accessibilityState={focused ? { selected: true } : {}}
+            accessibilityLabel={options.title ?? route.name}
+            onPress={() => {
+              const e = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+              if (!focused && !e.defaultPrevented) {
+                haptic('select');
+                navigation.navigate(route.name as never);
+              }
+            }}
+            style={{ flex: 1, height: 64, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <TabIcon name={route.name as keyof TabsParams} focused={focused} color={focused ? '#fff' : t.dark ? '#9C93B8' : '#A59EBB'} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function MainTabs() {
+  return (
+    <Tabs.Navigator tabBar={(props) => <PebbleTabBar {...props} />} screenOptions={{ headerShown: false, animation: 'fade' }}>
       <Tabs.Screen name="Home" component={DashboardScreen} />
       <Tabs.Screen name="Todo" component={TodoScreen} options={{ title: 'To-Do' }} />
       <Tabs.Screen name="Diary" component={DiaryScreen} />
@@ -156,6 +226,18 @@ function Navigation() {
 
 export default function App() {
   const t = useTheme();
+  const [fontsLoaded, fontError] = useFonts({
+    BricolageGrotesque_600SemiBold,
+    BricolageGrotesque_800ExtraBold,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    DMMono_400Regular,
+    DMMono_500Medium,
+    NotoNaskhArabic_500Medium,
+  });
+  if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: t.bg }} />;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>

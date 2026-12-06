@@ -64,6 +64,16 @@ export function countdown(ms: number): string {
 }
 
 /** "2h 15m" */
+/** Ticking clock-style countdown, e.g. "4:21:05" (use with tabular figures). */
+export function clockCountdown(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${h}:${two(m)}:${two(sec)}`;
+}
+
 export function shortCountdown(ms: number): string {
   const totalMin = Math.max(0, Math.ceil(ms / 60000));
   const h = Math.floor(totalMin / 60);

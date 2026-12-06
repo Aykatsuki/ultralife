@@ -4,26 +4,26 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import Svg, { Line, Path } from 'react-native-svg';
 import Ring from './Ring';
 import type { SleepStageType } from '../lib/ring/protocol';
-import { font, useTheme } from '../theme';
+import { font, useTheme, fonts } from '../theme';
 
 export const fitColors = {
-  move: '#FA114F',
-  exercise: '#4CD964',
-  steps: '#00C7BE',
-  heart: '#FF375F',
-  sleep: '#7D7AFF',
-  spo2: '#64D2FF',
-  hrv: '#BF5AF2',
-  stress: '#30B0C7',
+  move: '#FF8A3D',
+  exercise: '#3DD68C',
+  steps: '#38B6FF',
+  heart: '#F472B6',
+  sleep: '#6C4CF5',
+  spo2: '#38B6FF',
+  hrv: '#9B85FF',
+  stress: '#14B8A6',
   weight: '#FF9F0A',
   workout: '#FF9F0A',
 };
 
 export const stageColors: Record<SleepStageType, string> = {
-  deep: '#3634A3',
-  light: '#7D7AFF',
-  rem: '#64D2FF',
-  awake: '#FF9F0A',
+  deep: '#4C34A0',
+  light: '#9B85FF',
+  rem: '#38B6FF',
+  awake: '#FFB547',
 };
 
 /** Three concentric rings — Move, Exercise, Steps — like Apple's activity rings. */
@@ -74,7 +74,7 @@ export function Bars({
               <View
                 style={{
                   height: Math.max(v > 0 ? 3 : 2, (v / max) * height),
-                  borderRadius: 3,
+                  borderRadius: 999,
                   backgroundColor: v > 0 ? color : t.track,
                   opacity: highlight == null || highlight === i ? 1 : 0.55,
                 }}
@@ -142,9 +142,9 @@ export function Stat({ label, value, unit, color }: { label: string; value: stri
   return (
     <View style={{ flex: 1 }}>
       <Text style={[font.caption, { color: t.textSecondary }]}>{label}</Text>
-      <Text style={{ color: color ?? t.text, fontSize: 22, fontWeight: '700', letterSpacing: -0.4, fontVariant: ['tabular-nums'] }}>
+      <Text style={{ color: color ?? t.text, fontSize: 22, fontFamily: fonts.bold, letterSpacing: -0.4, fontVariant: ['tabular-nums'] }}>
         {value}
-        {unit ? <Text style={[font.footnote, { color: t.textSecondary, fontWeight: '500' }]}> {unit}</Text> : null}
+        {unit ? <Text style={[font.footnote, { color: t.textSecondary, fontFamily: fonts.medium }]}> {unit}</Text> : null}
       </Text>
     </View>
   );

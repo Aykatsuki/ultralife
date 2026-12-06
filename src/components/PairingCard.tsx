@@ -1,65 +1,115 @@
 import React, { useEffect, useRef } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
   FadeIn,
-  FadeInDown,
   useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
   withRepeat,
   withSequence,
-  withSpring,
   withTiming,
-  ZoomIn,
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import type { PairingState } from '../lib/ring/ring';
-import { font, springs, useTheme } from '../theme';
+import { font, fonts, useTheme } from '../theme';
 import { Button, haptic } from './ui';
 
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-const ORDER = ['connecting', 'connected', 'setup', 'syncing', 'ready'] as const;
-const SIZE = 190;
-const R = 86;
-const C = 2 * Math.PI * R;
+/*
+ * Ring pairing — the "Folio" sequence, in Pebble colours.
+ *  1. While searching, the ring is sketched as line art, over and over, like a pen
+ *     tracing it.
+ *  2. Once connected, the sketch completes and colour washes into the band.
+ *  3. Each setup step gets a hand-drawn tick, one after another.
+ *  4. When it's ready, a quiet banner slides down (see Banner.tsx).
+ * Motion is calm — eased timings, no bounce.
+ */
 
-/** One expanding "radar" wave behind the ring while it's connecting. */
-function Wave({ delay, active, color }: { delay: number; active: boolean; color: string }) {
-  const v = useSharedValue(0);
+const AnimatedEllipse = Animated.createAnimatedComponent(Ellipse);
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+const ORDER = ['connecting', 'connected', 'setup', 'syncing', 'ready'] as const;
+const W = 220;
+const H = 144;
+// perimeters (Ramanujan) of the two ellipses that make the ring
+const OUTER = 391;
+const INNER = 279;
+const SIDES = 20;
+const calm = Easing.bezier(0.33, 0, 0.2, 1);
+
+function RingSketch({ stage }: { stage: PairingState['stage'] }) {
+  const t = useTheme();
+  const draw = useSharedValue(0); // 0 = blank, 1 = fully drawn
+  const wash = useSharedValue(0);
+  const searching = stage === 'connecting';
+  const failed = stage === 'failed';
+
   useEffect(() => {
-    if (active) v.value = withDelay(delay, withRepeat(withTiming(1, { duration: 2100, easing: Easing.out(Easing.cubic) }), -1, false));
-    else {
-      cancelAnimation(v);
-      v.value = withTiming(0, { duration: 300 });
+    if (searching) {
+      wash.value = withTiming(0, { duration: 300 });
+      draw.value = 0;
+      draw.value = withRepeat(
+        withSequence(withTiming(1, { duration: 1700, easing: calm }), withDelay(450, withTiming(0, { duration: 900, easing: calm }))),
+        -1,
+      );
+    } else {
+      cancelAnimation(draw);
+      draw.value = withTiming(1, { duration: 700, easing: calm });
+      wash.value = failed ? withTiming(0, { duration: 300 }) : withDelay(450, withTiming(1, { duration: 1100, easing: Easing.out(Easing.cubic) }));
     }
-  }, [active, delay, v]);
-  const style = useAnimatedStyle(() => ({
-    opacity: active ? 0.45 * (1 - v.value) : 0,
-    transform: [{ scale: 0.55 + v.value * 0.75 }],
-  }));
-  return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: SIZE / 2, borderWidth: 2, borderColor: color }, style]} />;
+  }, [searching, failed, draw, wash]);
+
+  const outerProps = useAnimatedProps(() => ({ strokeDashoffset: OUTER * (1 - draw.value) }));
+  const innerProps = useAnimatedProps(() => ({ strokeDashoffset: INNER * (1 - Math.min(1, draw.value * 1.25)) }));
+  const sideProps = useAnimatedProps(() => ({ strokeDashoffset: SIDES * (1 - Math.max(0, draw.value * 2 - 1)) }));
+  const washStyle = useAnimatedStyle(() => ({ opacity: wash.value }));
+  const sensor = stage === 'ready' ? t.prayer : failed ? t.danger : t.tint;
+  const ink = t.text;
+
+  return (
+    <View style={{ width: W, height: H }}>
+      {/* colour wash under the sketch */}
+      <Animated.View style={[StyleSheet.absoluteFill, washStyle]}>
+        <Svg width={W} height={H}>
+          <Ellipse cx={110} cy={78} rx={78} ry={44} fill={t.tintSoft} />
+          <Ellipse cx={110} cy={70} rx={58} ry={28} fill={t.card} />
+          <Circle cx={110} cy={118} r={5} fill={sensor} />
+        </Svg>
+      </Animated.View>
+      {/* line art */}
+      <Svg width={W} height={H} style={StyleSheet.absoluteFill}>
+        <AnimatedEllipse cx={110} cy={78} rx={78} ry={44} fill="none" stroke={ink} strokeWidth={2} strokeDasharray={`${OUTER} ${OUTER}`} animatedProps={outerProps} strokeLinecap="round" />
+        <AnimatedEllipse cx={110} cy={70} rx={58} ry={28} fill="none" stroke={ink} strokeWidth={1.5} strokeDasharray={`${INNER} ${INNER}`} animatedProps={innerProps} strokeLinecap="round" />
+        <AnimatedPath d="M32 78 V68 M188 78 V68" stroke={ink} strokeWidth={1.5} strokeDasharray={`${SIDES / 2} ${SIDES}`} animatedProps={sideProps} strokeLinecap="round" />
+      </Svg>
+    </View>
+  );
 }
 
-/** The ring itself, drawn from above: a brushed-metal band with a glowing sensor. */
-function RingArt({ dark, ready }: { dark: boolean; ready: boolean }) {
+/** A tick that draws itself, like a pen stroke. */
+function DrawnTick({ delay, color }: { delay: number; color: string }) {
+  const p = useSharedValue(0);
+  useEffect(() => {
+    p.value = withDelay(delay, withTiming(1, { duration: 420, easing: calm }));
+  }, [delay, p]);
+  const props = useAnimatedProps(() => ({ strokeDashoffset: 19 * (1 - p.value) }));
   return (
-    <Svg width={116} height={116}>
-      <Defs>
-        <LinearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor={dark ? '#D1D1D6' : '#636366'} />
-          <Stop offset="0.45" stopColor={dark ? '#8E8E93' : '#2C2C2E'} />
-          <Stop offset="1" stopColor={dark ? '#AEAEB2' : '#48484A'} />
-        </LinearGradient>
-      </Defs>
-      <Circle cx={58} cy={58} r={42} stroke="url(#metal)" strokeWidth={17} fill="none" />
-      <Path d="M 26 40 A 38 38 0 0 1 58 20" stroke="#fff" strokeOpacity={0.45} strokeWidth={3} strokeLinecap="round" fill="none" />
-      <Circle cx={58} cy={100} r={5} fill={ready ? '#30D158' : '#FF375F'} opacity={0.95} />
+    <Svg width={22} height={22}>
+      <AnimatedPath d="M4 11.5l4.5 4.5L18 6" fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="19 19" animatedProps={props} />
     </Svg>
   );
+}
+
+/** A slow, breathing ink dot for the step that's in progress. */
+function Working({ color }: { color: string }) {
+  const v = useSharedValue(0);
+  useEffect(() => {
+    v.value = withRepeat(withTiming(1, { duration: 800, easing: Easing.inOut(Easing.sin) }), -1, true);
+  }, [v]);
+  const style = useAnimatedStyle(() => ({ opacity: 0.35 + v.value * 0.65, transform: [{ scale: 0.8 + v.value * 0.25 }] }));
+  return <Animated.View style={[{ width: 9, height: 9, borderRadius: 5, backgroundColor: color }, style]} />;
 }
 
 export default function PairingCard({
@@ -77,28 +127,13 @@ export default function PairingCard({
   const { stage, name } = pairing;
   const idx = stage === 'failed' ? -1 : ORDER.indexOf(stage);
   const ready = stage === 'ready';
-  const busy = !ready && stage !== 'failed';
 
-  // progress arc
+  // a thin ink progress line, eased (no overshoot)
   const prog = useSharedValue(0);
   useEffect(() => {
-    prog.value = withTiming(pairing.progress, { duration: 700, easing: Easing.out(Easing.cubic) });
+    prog.value = withTiming(pairing.progress, { duration: 800, easing: calm });
   }, [pairing.progress, prog]);
-  const arcProps = useAnimatedProps(() => ({ strokeDashoffset: C * (1 - prog.value) }));
-
-  // ring gently rocks while it's looking for the phone, then settles
-  const rock = useSharedValue(0);
-  const lift = useSharedValue(1);
-  useEffect(() => {
-    if (stage === 'connecting') {
-      rock.value = withRepeat(withSequence(withTiming(-7, { duration: 700 }), withTiming(7, { duration: 700 })), -1, true);
-    } else {
-      cancelAnimation(rock);
-      rock.value = withSpring(0, springs.gentle);
-    }
-    if (ready) lift.value = withSequence(withTiming(1.12, { duration: 180 }), withSpring(1, springs.bouncy));
-  }, [stage, ready, rock, lift]);
-  const ringStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rock.value}deg` }, { scale: lift.value }] }));
+  const barStyle = useAnimatedStyle(() => ({ width: `${Math.round(prog.value * 100)}%` }));
 
   // haptics at the two big moments
   const last = useRef(stage);
@@ -108,11 +143,15 @@ export default function PairingCard({
     last.current = stage;
   }, [stage]);
 
+  // each tick's delay is fixed the moment its step finishes; steps that finish
+  // together tick one after another
+  const tickDelay = useRef<Record<string, number>>({});
+
   const title =
-    stage === 'connecting' ? 'Connecting…' :
-    stage === 'connected' ? 'Paired' :
+    stage === 'connecting' ? 'Looking for your ring' :
+    stage === 'connected' ? `${name} is connected` :
     stage === 'setup' ? 'Setting up your ring' :
-    stage === 'syncing' ? 'Syncing your data' :
+    stage === 'syncing' ? 'Bringing in your history' :
     stage === 'ready' ? 'Ready to go' :
     'Couldn’t connect';
   const subtitle = ready
@@ -121,94 +160,63 @@ export default function PairingCard({
       ? pairing.error ?? 'Keep the ring close to your phone and try again.'
       : stage === 'connecting'
         ? `Keep ${name} close to your phone`
-        : name;
+        : `${Math.round(pairing.progress * 100)}% · ${name}`;
 
   const steps: { label: string; doneAt: number; activeAt: number }[] = [
-    { label: `Connected to ${name}`, doneAt: 1, activeAt: 0 },
-    { label: 'Set the ring’s clock', doneAt: 3, activeAt: 2 },
-    { label: 'All-day heart rate, SpO₂, HRV & stress on', doneAt: 3, activeAt: 2 },
+    { label: 'Connected over Bluetooth', doneAt: 1, activeAt: 0 },
+    { label: 'Clock set to your time', doneAt: 3, activeAt: 2 },
+    { label: 'Heart, SpO₂, HRV & stress logging on', doneAt: 3, activeAt: 2 },
     { label: `Synced the last ${pairing.days ?? 7} days`, doneAt: 4, activeAt: 3 },
   ];
-  const accent = ready ? t.success : stage === 'failed' ? t.danger : t.tint;
 
   return (
     <View style={{ alignItems: 'center', paddingTop: 6 }}>
-      <View style={{ width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' }}>
-        <Wave delay={0} active={busy} color={accent} />
-        <Wave delay={700} active={busy} color={accent} />
-        <Wave delay={1400} active={busy} color={accent} />
-        <Svg width={SIZE} height={SIZE} style={StyleSheet.absoluteFill}>
-          <Circle cx={SIZE / 2} cy={SIZE / 2} r={R} stroke={t.track} strokeWidth={5} fill="none" />
-          <AnimatedCircle
-            cx={SIZE / 2}
-            cy={SIZE / 2}
-            r={R}
-            stroke={accent}
-            strokeWidth={5}
-            strokeLinecap="round"
-            fill="none"
-            strokeDasharray={`${C} ${C}`}
-            animatedProps={arcProps}
-            transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}
-          />
-        </Svg>
-        <Animated.View style={ringStyle}>
-          <RingArt dark={t.dark} ready={ready} />
-        </Animated.View>
-        {idx >= 1 ? (
-          <Animated.View entering={ZoomIn.springify().damping(11).stiffness(220)} style={[styles.badge, { backgroundColor: t.success, borderColor: t.dark ? '#1C1C1E' : '#fff' }]}>
-            <Ionicons name="checkmark" size={26} color="#fff" />
-          </Animated.View>
-        ) : null}
-        {stage === 'failed' ? (
-          <Animated.View entering={ZoomIn.springify().damping(12)} style={[styles.badge, { backgroundColor: t.danger, borderColor: t.dark ? '#1C1C1E' : '#fff' }]}>
-            <Ionicons name="close" size={26} color="#fff" />
-          </Animated.View>
-        ) : null}
-      </View>
+      <RingSketch stage={stage} />
 
-      <Animated.Text key={title} entering={FadeIn.duration(250)} style={[font.title, { color: t.text, marginTop: 10, textAlign: 'center' }]}>
+      <Animated.Text key={title} entering={FadeIn.duration(400)} style={[font.title, { color: t.text, marginTop: 12, textAlign: 'center', fontSize: 25 }]}>
         {title}
       </Animated.Text>
-      <Animated.Text key={subtitle} entering={FadeIn.duration(250)} style={[font.subhead, { color: t.textSecondary, marginTop: 4, textAlign: 'center', paddingHorizontal: 12 }]}>
-        {subtitle}
-      </Animated.Text>
+      <Text style={[font.subhead, { color: t.textSecondary, marginTop: 4, textAlign: 'center', paddingHorizontal: 12, fontVariant: ['tabular-nums'] }]}>{subtitle}</Text>
+
+      {idx >= 1 && !ready ? (
+        <View style={{ alignSelf: 'stretch', height: 4, borderRadius: 2, backgroundColor: t.cardAlt, marginTop: 16, overflow: 'hidden' }}>
+          <Animated.View style={[{ height: 4, borderRadius: 2, backgroundColor: t.tint }, barStyle]} />
+        </View>
+      ) : null}
 
       {idx >= 1 ? (
-        <View style={{ alignSelf: 'stretch', marginTop: 18, gap: 10, paddingHorizontal: 6 }}>
-          {steps.map((s, i) => {
+        <View style={{ alignSelf: 'stretch', marginTop: 16, gap: 12, paddingHorizontal: 4 }}>
+          {(() => {
+            let batch = 0;
+            return steps.map((s) => {
             const done = idx >= s.doneAt;
             const active = !done && idx >= s.activeAt;
+            if (done && tickDelay.current[s.label] == null) tickDelay.current[s.label] = 120 + batch++ * 300;
+            const delay = tickDelay.current[s.label] ?? 0;
             return (
-              <Animated.View key={s.label} entering={FadeInDown.delay(i * 110).springify().damping(18)} style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <View style={{ width: 26, alignItems: 'center' }}>
-                  {done ? (
-                    <Animated.View entering={ZoomIn.springify().damping(12)}>
-                      <Ionicons name="checkmark-circle" size={22} color={t.success} />
-                    </Animated.View>
-                  ) : active ? (
-                    <ActivityIndicator size="small" color={t.tint} />
-                  ) : (
-                    <Ionicons name="ellipse-outline" size={20} color={t.textTertiary} />
-                  )}
+              <Animated.View key={s.label} entering={FadeIn.duration(400)} style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ width: 26, height: 22, alignItems: 'center', justifyContent: 'center' }}>
+                  {done ? <DrawnTick delay={delay} color={t.prayerDeep} /> : active ? <Working color={t.tint} /> : <View style={{ width: 9, height: 9, borderRadius: 5, borderWidth: 1.5, borderColor: t.textTertiary }} />}
                 </View>
-                <Text style={[font.callout, { color: done || active ? t.text : t.textTertiary, marginLeft: 10, flex: 1 }]}>{s.label}</Text>
+                <Text style={[font.callout, { color: done || active ? t.text : t.textTertiary, marginLeft: 10, flex: 1, fontFamily: done ? fonts.semibold : fonts.medium }]}>{s.label}</Text>
               </Animated.View>
             );
-          })}
+            });
+          })()}
         </View>
       ) : null}
 
       {ready ? (
-        <Animated.View entering={FadeInDown.springify().damping(16)} style={{ alignSelf: 'stretch', marginTop: 22 }}>
+        <Animated.View entering={FadeIn.delay(300).duration(500)} style={{ alignSelf: 'stretch', marginTop: 22 }}>
           <Text style={[font.footnote, { color: t.textSecondary, textAlign: 'center', marginBottom: 12 }]}>
             UltraLife will sync your ring automatically whenever you open the app.
           </Text>
           <Button title="Done" onPress={onDone} />
         </Animated.View>
       ) : stage === 'failed' ? (
-        <View style={{ alignSelf: 'stretch', marginTop: 22 }}>
-          <Button title="Try Again" onPress={onRetry} />
+        <View style={{ alignSelf: 'stretch', marginTop: 22, alignItems: 'center' }}>
+          <Ionicons name="alert-circle-outline" size={22} color={t.danger} style={{ marginBottom: 10 }} />
+          <Button title="Try Again" onPress={onRetry} style={{ alignSelf: 'stretch' }} />
         </View>
       ) : (
         <View style={{ height: 22 }} />
@@ -216,17 +224,3 @@ export default function PairingCard({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  badge: {
-    position: 'absolute',
-    right: 30,
-    bottom: 30,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

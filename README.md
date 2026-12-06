@@ -4,6 +4,17 @@ An all‑in‑one productivity app: **Dashboard, To‑Do, Diary, Prayer times + 
 
 Built with **Expo (React Native)** so you can test it instantly on your phone, then turn it into an **APK** — all for free.
 
+**Current version: Prototype 2 (v0.2.0)** — the "Pebble" redesign. The first prototype is kept unchanged on the `prototype/v0.1` branch.
+
+### What's new in Prototype 2
+- **Pebble design system** — soft lilac canvas, chunky Bricolage Grotesque headlines, Plus Jakarta Sans text, DM Mono for ticking numbers, Noto Naskh Arabic prayer names (theme in `src/theme.ts`).
+- **Bouncy, tactile motion** — widgets squash in the direction you drag them and snap with a jelly spring; small widgets float like bubbles; ticking a task pops it into droplets; rings fill like liquid.
+- **Floating tab bar** with a gooey bubble that slides and stretches between tabs.
+- **Editable dashboard** — tap **Edit** (or hold any widget) to add (+), remove (⊖), move and resize (⤢) widgets.
+- **Still-water Prayer screen** — calm emerald countdown, Arabic names, and a Qibla *spirit level*: the bubble floats towards the Kaaba and settles under the notch when you face it.
+- **Over-target is the only red** — over-goal rings turn red, get a diagonal hatch and wobble.
+- **Ring pairing ("Folio" sequence)** — the ring is sketched as line art while searching, colour washes in once connected, each setup step gets a hand-drawn tick, then a quiet banner.
+
 ---
 
 ## 1. Test it on your phone today (≈10 minutes)
@@ -65,7 +76,7 @@ eas init           # links the project (first time only)
 npm run build:apk  # = eas build -p android --profile preview
 ```
 
-The build runs in Expo's cloud (~10–15 min) and gives you a link/QR to download `UltraLife.apk` — install it on any Android phone (allow "install unknown apps"). Your `.env` keys are included automatically (see `.easignore`). The free Expo plan includes a monthly allowance of builds.
+The build runs in Expo's cloud (~10–15 min) and gives you a link/QR to download the APK (Prototype 2 is version 0.2.0, versionCode 2) — install it on any Android phone (allow "install unknown apps"). Your `.env` keys are included automatically (see `.easignore`). The free Expo plan includes a monthly allowance of builds.
 
 For the Google Play Store later, use `eas build -p android --profile production` (creates an `.aab`).
 

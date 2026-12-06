@@ -19,10 +19,10 @@ import Animated, {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { pack, sizeFor, Slot, SPAN, WidgetItem, WidgetSize, WIDGET_INFO } from '../lib/dashboard';
-import { springs, useTheme } from '../theme';
-import { haptic, Tap } from './ui';
+import { clay, springs, useTheme } from '../theme';
+import { Bob, haptic, Tap } from './ui';
 
-const GAP = 14;
+const GAP = 16;
 type Rect = Slot & { id: string };
 
 type Props = {
@@ -150,6 +150,8 @@ function Shell({
   const baseW = useSharedValue(0);
   const baseH = useSharedValue(0);
   const lastKey = useSharedValue(0);
+  const sx = useSharedValue(1);
+  const sy = useSharedValue(1);
 
   // Appear
   useEffect(() => {
@@ -163,11 +165,11 @@ function Shell({
     homeX.value = slot.x;
     homeY.value = slot.y;
     if (!dragging.value) {
-      x.value = withSpring(slot.x, springs.snappy);
-      y.value = withSpring(slot.y, springs.snappy);
+      x.value = withSpring(slot.x, springs.jelly);
+      y.value = withSpring(slot.y, springs.jelly);
     }
-    w.value = withSpring(slot.w, springs.snappy);
-    h.value = withSpring(slot.h, springs.snappy);
+    w.value = withSpring(slot.w, springs.jelly);
+    h.value = withSpring(slot.h, springs.jelly);
   }, [slot.x, slot.y, slot.w, slot.h, x, y, w, h, homeX, homeY, dragging]);
 
   // Jiggle in edit mode
@@ -202,7 +204,7 @@ function Shell({
           startY.value = y.value;
           z.value = 100;
           lastHover.value = '';
-          scale.value = withSpring(1.06, springs.snappy);
+          scale.value = withSpring(1.06, springs.jelly);
           lift.value = withTiming(1, { duration: 160 });
           if (!editing.value) runOnJS(call)('edit', id);
           runOnJS(haptic)('medium');
@@ -210,6 +212,11 @@ function Shell({
         .onUpdate((e) => {
           x.value = startX.value + e.translationX;
           y.value = startY.value + e.translationY;
+          // squash & stretch in the direction of travel, by finger speed (max ~6%)
+          const nx = Math.min(1, Math.abs(e.velocityX) / 2500);
+          const ny = Math.min(1, Math.abs(e.velocityY) / 2500);
+          sx.value = withSpring(1 + 0.06 * nx - 0.03 * ny, springs.jelly);
+          sy.value = withSpring(1 + 0.06 * ny - 0.03 * nx, springs.jelly);
           const cx = x.value + w.value / 2;
           const cy = y.value + h.value / 2;
           const rs = rects.value;
@@ -232,10 +239,12 @@ function Shell({
         .onFinalize(() => {
           if (!dragging.value) return;
           dragging.value = false;
-          scale.value = withSpring(1, springs.bouncy);
+          scale.value = withSpring(1, springs.jelly);
+          sx.value = withSpring(1, springs.jelly);
+          sy.value = withSpring(1, springs.jelly);
           lift.value = withTiming(0, { duration: 220 });
-          x.value = withSpring(homeX.value, springs.snappy);
-          y.value = withSpring(homeY.value, springs.snappy, () => {
+          x.value = withSpring(homeX.value, springs.jelly);
+          y.value = withSpring(homeY.value, springs.jelly, () => {
             z.value = 0;
           });
         }),
@@ -283,10 +292,17 @@ function Shell({
     height: h.value,
     opacity: opacity.value,
     zIndex: z.value,
-    elevation: lift.value * 14,
-    shadowOpacity: (t.dark ? 0 : 0.05) + lift.value * 0.18,
-    shadowRadius: 12 + lift.value * 16,
-    transform: [{ translateX: x.value }, { translateY: y.value }, { scale: scale.value }, { rotate: `${rot.value}deg` }],
+    elevation: 3 + lift.value * 14,
+    shadowOpacity: (t.dark ? 0 : 0.1) + lift.value * 0.16,
+    shadowRadius: 18 + lift.value * 14,
+    transform: [
+      { translateX: x.value },
+      { translateY: y.value },
+      { scale: scale.value },
+      { scaleX: sx.value },
+      { scaleY: sy.value },
+      { rotate: `${rot.value}deg` },
+    ],
   }));
 
   const canResize = info.sizes.length > 1;
@@ -294,19 +310,28 @@ function Shell({
 
   return (
     <GestureDetector gesture={pan}>
-      <Animated.View style={[styles.shell, { shadowColor: '#000', shadowOffset: { width: 0, height: 8 } }, style]}>
-        <View style={[styles.card, { backgroundColor: info.dark ? (t.dark ? '#1C1C1E' : '#111114') : t.card }]} pointerEvents={edit ? 'none' : 'auto'}>
-          <Tap onPress={onOpen} disabled={edit} scaleTo={0.97} style={{ flex: 1 }}>
-            <Animated.View key={`${item.size}`} entering={FadeIn.duration(260)} style={{ flex: 1 }}>
-              {children}
-            </Animated.View>
-          </Tap>
-        </View>
+      <Animated.View style={[styles.shell, { shadowColor: t.shadow, shadowOffset: { width: 0, height: 10 } }, style]}>
+        <Bob active={item.size === 'small' && !edit} delay={(index % 3) * 420} amount={3} style={{ flex: 1 }}>
+          <View
+            style={[
+              styles.card,
+              { borderRadius: item.size === 'small' ? 44 : 32, backgroundColor: info.dark ? t.prayer : t.card },
+              t.dark ? clay(t) : null,
+            ]}
+            pointerEvents={edit ? 'none' : 'auto'}
+          >
+            <Tap onPress={onOpen} disabled={edit} scaleTo={0.95} style={{ flex: 1 }}>
+              <Animated.View key={`${item.size}`} entering={FadeIn.duration(260)} style={{ flex: 1 }}>
+                {children}
+              </Animated.View>
+            </Tap>
+          </View>
+        </Bob>
 
         {edit ? (
           <Animated.View entering={ZoomIn.springify().damping(14)} exiting={ZoomOut.duration(120)} style={styles.remove}>
             <Tap onPress={remove} scaleTo={0.8} hitSlop={10} haptics={false}>
-              <View style={[styles.badge, { backgroundColor: t.dark ? '#3A3A3C' : '#E5E5EA' }]}>
+              <View style={[styles.badge, { backgroundColor: t.card }]}>
                 <Ionicons name="remove" size={18} color={t.text} />
               </View>
             </Tap>
@@ -329,13 +354,13 @@ function Shell({
 
 const styles = StyleSheet.create({
   shell: { position: 'absolute', left: 0, top: 0 },
-  card: { flex: 1, borderRadius: 24, overflow: 'hidden' },
+  card: { flex: 1, borderRadius: 32, overflow: 'hidden' },
   remove: { position: 'absolute', top: 6, left: 6 },
   resize: { position: 'absolute', right: 6, bottom: 6 },
   badge: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',

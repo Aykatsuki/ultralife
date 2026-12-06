@@ -144,7 +144,7 @@ export function useCompass(active: boolean, qibla: number, tolerance: number) {
         rotation.value = dial;
       } else {
         unwrapped += angleDiff(dial, last);
-        rotation.value = withSpring(unwrapped, { damping: 28, stiffness: 320, mass: 0.6 });
+        rotation.value = withSpring(unwrapped, { damping: 15, stiffness: 70, mass: 1 }); // Pebble 'level' spring: gel-like, settles < 800 ms
       }
       last = dial;
 

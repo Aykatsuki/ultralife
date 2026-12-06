@@ -2,7 +2,7 @@
   "expo": {
     "name": "UltraLife",
     "slug": "ultralife",
-    "version": "1.0.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "scheme": "ultralife",
@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F2F2F7"
+      "backgroundColor": "#F3F0FA"
     },
     "ios": {
       "supportsTablet": false,
@@ -23,6 +23,7 @@
     },
     "android": {
       "package": "com.ultralife.app",
+      "versionCode": 2,
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

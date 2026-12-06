@@ -9,9 +9,18 @@ import { Button, Card, haptic, Row, Screen, SectionTitle, Segmented, Sheet } fro
 import { useAuth } from '../lib/auth';
 import { formatTime, fromKey, todayKey } from '../lib/dates';
 import { useCompass } from '../lib/heading';
-import { angleDiff, countdown, METHODS, nextPrayer, PrayerName, qiblaBearing, timesFor, useLocation, useNow } from '../lib/prayer';
+import { angleDiff, clockCountdown, countdown, METHODS, nextPrayer, PrayerName, qiblaBearing, timesFor, useLocation, useNow } from '../lib/prayer';
 import { Madhab, notifyPrefs, PrayerKey } from '../lib/types';
-import { font, useTheme } from '../theme';
+import { font, useTheme, fonts } from '../theme';
+
+const ARABIC: Record<PrayerName, string> = {
+  Fajr: 'الفجر',
+  Sunrise: 'الشروق',
+  Zuhr: 'الظهر',
+  Asr: 'العصر',
+  Maghrib: 'المغرب',
+  Isha: 'العشاء',
+};
 
 const ICONS: Record<PrayerName, any> = {
   Fajr: 'cloudy-night-outline',
@@ -27,7 +36,7 @@ export default function PrayerScreen() {
   const focused = useIsFocused();
   const { profile, updateProfile } = useAuth();
   const { coords, status, refresh } = useLocation();
-  const now = useNow(15000);
+  const now = useNow(1000);
   const [date, setDate] = useState(todayKey());
   const [methodOpen, setMethodOpen] = useState(false);
 
@@ -70,15 +79,30 @@ export default function PrayerScreen() {
   };
 
   return (
-    <Screen title="Prayer" subtitle={coords.city ?? 'Your location'}>
-      <Card style={{ backgroundColor: t.dark ? '#1C1C1E' : '#111114', paddingVertical: 22 }}>
-        <Text style={[font.footnote, { color: 'rgba(255,255,255,0.6)', fontWeight: '600', textTransform: 'uppercase' }]}>Next prayer</Text>
-        <Animated.View key={next.name} entering={FadeIn.duration(300)} style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 4 }}>
-          <Text style={{ color: '#fff', fontSize: 40, fontWeight: '700', letterSpacing: -0.5, flex: 1 }}>{next.name}</Text>
-          <Text style={{ color: '#fff', fontSize: 28, fontWeight: '300', marginBottom: 4 }}>{formatTime(next.time)}</Text>
+    <Screen title="Prayer" subtitle={coords.city ?? 'Your location'} bg={t.dark ? t.bg : '#EEF7F3'}>
+      <View
+        style={{
+          backgroundColor: t.prayer,
+          borderRadius: 32,
+          paddingVertical: 20,
+          paddingHorizontal: 22,
+          shadowColor: t.prayer,
+          shadowOpacity: 0.3,
+          shadowRadius: 20,
+          shadowOffset: { width: 0, height: 10 },
+          elevation: 6,
+        }}
+      >
+        <Animated.View key={next.name} entering={FadeIn.duration(600)} style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flex: 1 }}>
+            <Text style={[font.footnote, { color: 'rgba(255,255,255,0.85)', fontFamily: fonts.semibold }]}>
+              {next.name} at {formatTime(next.time)}
+            </Text>
+            <Text style={[font.num, { color: '#fff', fontSize: 42, letterSpacing: -2, marginTop: 2 }]}>{clockCountdown(next.time.getTime() - now.getTime())}</Text>
+          </View>
+          <Text style={{ color: '#fff', fontFamily: fonts.arabic, fontSize: 30 }}>{ARABIC[next.name]}</Text>
         </Animated.View>
-        <Text style={[font.callout, { color: 'rgba(255,255,255,0.75)', marginTop: 4 }]}>in {countdown(next.time.getTime() - now.getTime())}</Text>
-      </Card>
+      </View>
 
       <View style={{ marginTop: 16 }}>
         <DateBar date={date} onChange={setDate} allowFuture />
@@ -101,15 +125,16 @@ export default function PrayerScreen() {
                   paddingHorizontal: 10,
                   marginHorizontal: -8,
                   borderRadius: 12,
-                  backgroundColor: isNext ? t.tint + '18' : 'transparent',
+                  backgroundColor: isNext ? t.prayerSoft : 'transparent',
                   borderBottomWidth: i === rows.length - 1 || isNext ? 0 : 0.5,
                   borderBottomColor: t.separator,
                 }}
               >
-                <Ionicons name={ICONS[n]} size={20} color={isNext ? t.tint : muted ? t.textTertiary : t.textSecondary} style={{ width: 30 }} />
-                <Text style={[font.body, { flex: 1, color: muted ? t.textSecondary : t.text, fontWeight: isNext ? '700' : '500' }]}>{n}</Text>
-                {isCurrent && !muted ? <Text style={[font.caption, { color: t.success, marginRight: 10 }]}>NOW</Text> : null}
-                <Text style={[font.body, { color: isNext ? t.tint : muted ? t.textSecondary : t.text, fontWeight: isNext ? '700' : '500', fontVariant: ['tabular-nums'] }]}>
+                <Ionicons name={ICONS[n]} size={20} color={isNext ? t.prayerDeep : muted ? t.textTertiary : t.textSecondary} style={{ width: 30 }} />
+                <Text style={[font.body, { flex: 1, color: muted ? t.textSecondary : t.text, fontFamily: isNext ? fonts.bold : fonts.medium }]}>{n}</Text>
+                <Text style={{ fontFamily: fonts.arabic, fontSize: 15, color: isNext ? t.prayerDeep : t.textTertiary, marginRight: 14 }}>{ARABIC[n]}</Text>
+                {isCurrent && !muted ? <Text style={[font.caption, { color: t.prayerDeep, marginRight: 10 }]}>now</Text> : null}
+                <Text style={[font.num, { fontSize: 15, color: isNext ? t.prayerDeep : muted ? t.textSecondary : t.text }]}>
                   {formatTime(times[n])}
                 </Text>
                 {muted ? (
@@ -117,7 +142,7 @@ export default function PrayerScreen() {
                 ) : (
                   <Pressable onPress={() => toggleBell(n as PrayerKey)} hitSlop={10} style={{ width: 34, alignItems: 'flex-end' }}>
                     <Animated.View key={String(bellOn)} entering={ZoomIn.springify().damping(12)}>
-                      <Ionicons name={bellOn ? 'notifications' : 'notifications-off-outline'} size={18} color={bellOn ? t.tint : t.textTertiary} />
+                      <Ionicons name={bellOn ? 'notifications' : 'notifications-off-outline'} size={18} color={bellOn ? t.prayerDeep : t.textTertiary} />
                     </Animated.View>
                   </Pressable>
                 )}
@@ -131,8 +156,8 @@ export default function PrayerScreen() {
       <SectionTitle>Qibla</SectionTitle>
       <Card style={{ alignItems: 'center', paddingVertical: 24 }}>
         <Compass rotation={rotation} facing={facing} ready={heading != null} qibla={qibla} tolerance={tol} size={280} />
-        <Text style={[font.title, { color: facing ? t.success : t.text, marginTop: 18 }]}>
-          {facing ? 'You’re facing the Qibla' : heading == null ? 'Qibla' : `Turn ${diff > 0 ? 'right' : 'left'} ${Math.abs(Math.round(diff))}°`}
+        <Text style={[font.title, { color: facing ? t.prayerDeep : t.text, marginTop: 18 }]}>
+          {facing ? 'The bubble has settled' : heading == null ? 'Qibla' : `Turn ${diff > 0 ? 'right' : 'left'} ${Math.abs(Math.round(diff))}°`}
         </Text>
         <Text style={[font.subhead, { color: t.textSecondary, marginTop: 4, fontVariant: ['tabular-nums'] }]}>
           Qibla {Math.round(qibla)}° · range {Math.round(qibla - tol)}°–{Math.round(qibla + tol)}°{heading != null ? ` · you ${heading}°` : ''}
@@ -140,7 +165,7 @@ export default function PrayerScreen() {
         {accuracy < 2 ? (
           <Text style={[font.footnote, { color: '#FF9500', marginTop: 8, textAlign: 'center' }]}>Compass needs calibrating — move your phone in a figure-of-eight.</Text>
         ) : null}
-        <Text style={[font.footnote, { color: t.textTertiary, marginTop: 8, textAlign: 'center' }]}>Hold your phone flat, away from metal and magnets.</Text>
+        <Text style={[font.footnote, { color: t.textTertiary, marginTop: 8, textAlign: 'center' }]}>Hold your phone flat and turn until the bubble rests under the notch. Keep away from metal and magnets.</Text>
       </Card>
 
       <SectionTitle>Calculation</SectionTitle>

@@ -14,7 +14,7 @@ import { dayTotals, useFoodDay } from '../../lib/food';
 import { r0, scale, sum } from '../../lib/foods';
 import { FoodDay, Meal, MEALS } from '../../lib/types';
 import type { RootStack } from '../../navigation';
-import { font, ringColors, useTheme } from '../../theme';
+import { font, ringColors, useTheme, fonts } from '../../theme';
 
 const MEAL_LABEL: Record<Meal, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snacks: 'Snacks' };
 const MEAL_ICON: Record<Meal, any> = { breakfast: 'cafe-outline', lunch: 'restaurant-outline', dinner: 'pizza-outline', snacks: 'nutrition-outline' };
@@ -139,7 +139,7 @@ export default function FoodScreen() {
                 style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderTopWidth: 0.5, borderTopColor: t.separator }}
               >
                 <Ionicons name="add-circle" size={22} color={t.tint} />
-                <Text style={[font.body, { color: t.tint, fontWeight: '600', marginLeft: 8 }]}>Add food</Text>
+                <Text style={[font.body, { color: t.tint, fontFamily: fonts.semibold, marginLeft: 8 }]}>Add food</Text>
               </Pressable>
             </Card>
           </View>
@@ -166,7 +166,7 @@ function Macro({ label, value, goal, color }: { label: string; value: number; go
   return (
     <View style={{ alignItems: 'center' }}>
       <Ring value={value} goal={goal} color={color} size={84} stroke={9} label={`${r0(value)}g`} labelSize={16} />
-      <Text style={[font.subhead, { color: t.text, fontWeight: '600', marginTop: 8 }]}>{label}</Text>
+      <Text style={[font.subhead, { color: t.text, fontFamily: fonts.semibold, marginTop: 8 }]}>{label}</Text>
       <Text style={[font.footnote, { color: value > goal ? ringColors.over : t.textSecondary }]}>
         {value > goal ? `${r0(value - goal)}g over` : `${r0(goal - value)}g left`}
       </Text>

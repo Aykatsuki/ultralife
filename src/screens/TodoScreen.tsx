@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Ring from '../components/Ring';
 import DateBar from '../components/DateBar';
 import TimeField, { nextHour, openAndroidTimePicker } from '../components/TimeField';
-import { Button, Card, Empty, haptic, Screen, SectionTitle, Segmented, Sheet, Tap, ToggleRow } from '../components/ui';
+import { Button, Card, Empty, haptic, Screen, SectionTitle, Segmented, Sheet, Tap, ToggleRow, PopCheck } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { newId } from '../lib/data';
 import { relativeLabel, todayKey } from '../lib/dates';
@@ -13,7 +13,7 @@ import { dueDate } from '../lib/notifications';
 import { useNow } from '../lib/prayer';
 import { completion, useTodoDay, useTodoStats } from '../lib/todo';
 import type { Task } from '../lib/types';
-import { font, ringColors, springs, useTheme } from '../theme';
+import { font, ringColors, springs, useTheme, fonts } from '../theme';
 
 const layout = LinearTransition.springify().damping(springs.snappy.damping).stiffness(springs.snappy.stiffness);
 const REMIND = [
@@ -59,7 +59,6 @@ export default function TodoScreen() {
   const remove = (id: string) => update((d) => ({ ...d, tasks: d.tasks.filter((x) => x.id !== id) }));
 
   const toggle = (task: Task) => {
-    haptic(task.done ? 'light' : 'success');
     patch(task.id, { done: !task.done });
   };
 
@@ -87,14 +86,14 @@ export default function TodoScreen() {
       <Card style={{ flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 20 }}>
         <View style={{ alignItems: 'center' }}>
           <Ring value={pct ?? 0} goal={1} color={ringColors.todo} size={124} overIsBad={false} label={pct == null ? '—' : undefined} />
-          <Text style={[font.subhead, { color: t.text, fontWeight: '600', marginTop: 10 }]}>{relativeLabel(date)}</Text>
+          <Text style={[font.subhead, { color: t.text, fontFamily: fonts.semibold, marginTop: 10 }]}>{relativeLabel(date)}</Text>
           <Text style={[font.footnote, { color: t.textSecondary }]}>
             {done} of {tasks.length} done
           </Text>
         </View>
         <View style={{ alignItems: 'center' }}>
           <Ring value={stats.average} goal={1} color={ringColors.average} size={124} overIsBad={false} label={stats.daysUsed ? undefined : '—'} />
-          <Text style={[font.subhead, { color: t.text, fontWeight: '600', marginTop: 10 }]}>Average</Text>
+          <Text style={[font.subhead, { color: t.text, fontFamily: fonts.semibold, marginTop: 10 }]}>Average</Text>
           <Text style={[font.footnote, { color: t.textSecondary }]}>
             over {stats.daysUsed} day{stats.daysUsed === 1 ? '' : 's'}
           </Text>
@@ -159,11 +158,9 @@ export default function TodoScreen() {
                       borderBottomColor: t.separator,
                     }}
                   >
-                    <Tap onPress={() => toggle(task)} scaleTo={0.75} hitSlop={8} haptics={false} style={{ marginRight: 12 }}>
-                      <Animated.View key={String(task.done)} entering={ZoomIn.springify().damping(12)}>
-                        <Ionicons name={task.done ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={task.done ? ringColors.todo : st?.color === t.danger ? t.danger : t.textTertiary} />
-                      </Animated.View>
-                    </Tap>
+                    <View style={{ marginRight: 14 }}>
+                      <PopCheck done={!!task.done} onToggle={() => toggle(task)} size={26} color={!task.done && st?.color === t.danger ? t.danger : ringColors.todo} />
+                    </View>
                     <Pressable
                       style={{ flex: 1 }}
                       onPress={() => setDraft({ id: task.id, title: task.title, due: task.due, remind: task.remind ?? 0, rollover: task.rollover !== false })}

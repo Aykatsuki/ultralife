@@ -8,7 +8,7 @@ import { emptyFoodDay, rememberFood } from '../../lib/food';
 import { r0, r1, scale } from '../../lib/foods';
 import { FoodDay, Meal, MEALS } from '../../lib/types';
 import type { RootStack } from '../../navigation';
-import { font, radius, ringColors, useTheme } from '../../theme';
+import { font, radius, ringColors, useTheme, fonts } from '../../theme';
 import { Ionicons } from '@expo/vector-icons';
 
 type Unit = 'serving' | 'g';
@@ -99,7 +99,7 @@ export default function FoodDetailScreen({ navigation, route }: NativeStackScree
                 onChangeText={setAmount}
                 keyboardType="decimal-pad"
                 selectTextOnFocus
-                style={{ color: t.text, fontSize: 34, fontWeight: '700', textAlign: 'center', minWidth: 100 }}
+                style={{ color: t.text, fontSize: 34, fontFamily: fonts.display, textAlign: 'center', minWidth: 100 }}
               />
               <Text style={[font.footnote, { color: t.textSecondary }]}>{unit === 'g' ? 'grams' : `serving${qty === 1 ? '' : 's'} · ${r0(grams)} g`}</Text>
             </View>
@@ -142,7 +142,7 @@ function MacroBar({ label, g, pct, color }: { label: string; g: number; pct: num
     <View>
       <View style={{ flexDirection: 'row', marginBottom: 4 }}>
         <Text style={[font.footnote, { color: t.textSecondary, flex: 1 }]}>{label}</Text>
-        <Text style={[font.footnote, { color: t.text, fontWeight: '600' }]}>{r1(g)} g</Text>
+        <Text style={[font.footnote, { color: t.text, fontFamily: fonts.semibold }]}>{r1(g)} g</Text>
       </View>
       <View style={{ height: 6, borderRadius: 3, backgroundColor: t.track, overflow: 'hidden' }}>
         <View style={{ width: `${Math.min(100, pct * 100)}%`, height: '100%', backgroundColor: color, borderRadius: radius.sm }} />

@@ -2,7 +2,7 @@ import React from 'react';
 import { Platform, Text, View } from 'react-native';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
-import { font, useTheme } from '../theme';
+import { font, useTheme, fonts } from '../theme';
 import { Tap } from './ui';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -49,7 +49,7 @@ export default function TimeField({ value, onChange }: { value: string; onChange
     <Tap onPress={() => openAndroidTimePicker(value, onChange)} style={{ alignSelf: 'flex-start' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.cardAlt, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 10 }}>
         <Ionicons name="time-outline" size={22} color={t.tint} />
-        <Text style={{ color: t.text, fontSize: 30, fontWeight: '600', marginLeft: 10, fontVariant: ['tabular-nums'] }}>{value}</Text>
+        <Text style={{ color: t.text, fontSize: 30, fontFamily: fonts.displaySemi, marginLeft: 10, fontVariant: ['tabular-nums'] }}>{value}</Text>
         <Text style={[font.footnote, { color: t.textSecondary, marginLeft: 10 }]}>Change</Text>
       </View>
     </Tap>

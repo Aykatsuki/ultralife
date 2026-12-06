@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { addDays, fromKey, longLabel, monthName, relativeLabel, START_DATE, toKey, todayKey } from '../lib/dates';
-import { font, useTheme } from '../theme';
+import { font, useTheme, fonts } from '../theme';
 import { haptic, Tap } from './ui';
 
 type Props = {
@@ -27,7 +27,7 @@ export default function DateBar({ date, onChange, allowFuture = false, marked }:
         <Ionicons name="chevron-back" size={20} color={t.tint} />
       </Tap>
       <Pressable onPress={() => { haptic(); setOpen(true); }} style={{ flex: 1, alignItems: 'center' }}>
-        <Text style={[font.footnote, { color: date === today ? t.tint : t.textSecondary, fontWeight: '600', textTransform: 'uppercase' }]}>
+        <Text style={[font.footnote, { color: date === today ? t.tint : t.textSecondary, fontFamily: fonts.semibold, textTransform: 'uppercase' }]}>
           {relativeLabel(date)}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -112,7 +112,7 @@ function CalendarModal({ visible, value, max, marked, onClose, onPick }: { visib
               return (
                 <Pressable key={i} disabled={disabled} onPress={() => { haptic(); onPick(k); }} style={styles.cell}>
                   <View style={[styles.day, selected && { backgroundColor: t.tint }]}>
-                    <Text style={[font.callout, { color: selected ? '#fff' : disabled ? t.textTertiary : isToday ? t.tint : t.text, fontWeight: isToday || selected ? '700' : '400' }]}>
+                    <Text style={[font.callout, { color: selected ? '#fff' : disabled ? t.textTertiary : isToday ? t.tint : t.text, fontFamily: isToday || selected ? fonts.bold : fonts.regular }]}>
                       {fromKey(k).getDate()}
                     </Text>
                   </View>

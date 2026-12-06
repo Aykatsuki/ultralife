@@ -6,7 +6,7 @@ import { useCollection } from '../../lib/data';
 import { addDays, fromKey, relativeLabel, shortDay, START_DATE, todayKey, ukDate } from '../../lib/dates';
 import { r0, sum } from '../../lib/foods';
 import type { FoodDay, WeightEntry } from '../../lib/types';
-import { font, ringColors, useTheme } from '../../theme';
+import { font, ringColors, useTheme, fonts } from '../../theme';
 
 export default function HistoryScreen() {
   const t = useTheme();
@@ -63,7 +63,7 @@ export default function HistoryScreen() {
           weights.slice(0, 12).map((w, i) => (
             <View key={w.id} style={{ flexDirection: 'row', paddingVertical: 12, borderBottomWidth: i === Math.min(11, weights.length - 1) ? 0 : 0.5, borderBottomColor: t.separator }}>
               <Text style={[font.body, { color: t.text, flex: 1 }]}>{ukDate(w.date)}</Text>
-              <Text style={[font.body, { color: t.text, fontWeight: '600' }]}>{w.kg} kg</Text>
+              <Text style={[font.body, { color: t.text, fontFamily: fonts.semibold }]}>{w.kg} kg</Text>
             </View>
           ))
         ) : (

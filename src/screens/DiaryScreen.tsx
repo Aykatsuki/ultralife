@@ -9,7 +9,7 @@ import { getDocData, newId, setDocData, useCollection, useDoc } from '../lib/dat
 import { todayKey } from '../lib/dates';
 import { emptyDiary, plainText, savePage } from '../lib/diary';
 import type { DiaryDay } from '../lib/types';
-import { font, useTheme } from '../theme';
+import { font, useTheme, fonts } from '../theme';
 
 const FONTS = [
   { label: 'Default', value: '-apple-system, Roboto, sans-serif' },
@@ -139,7 +139,7 @@ export default function DiaryScreen() {
 
   const ToolBtn = ({ icon, label, active, onPress }: { icon?: any; label?: string; active?: boolean; onPress: () => void }) => (
     <Tap onPress={onPress} scaleTo={0.88} style={{ minWidth: 38, height: 38, borderRadius: 10, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? t.tint + '22' : 'transparent' }}>
-      {icon ? <Ionicons name={icon} size={20} color={active ? t.tint : t.text} /> : <Text style={[font.subhead, { color: active ? t.tint : t.text, fontWeight: '600' }]}>{label}</Text>}
+      {icon ? <Ionicons name={icon} size={20} color={active ? t.tint : t.text} /> : <Text style={[font.subhead, { color: active ? t.tint : t.text, fontFamily: fonts.semibold }]}>{label}</Text>}
     </Tap>
   );
 
@@ -163,10 +163,10 @@ export default function DiaryScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={{ alignItems: 'center' }}>
             <ToolBtn label="B" active={fmt.bold} onPress={() => exec('bold')} />
             <Tap onPress={() => exec('italic')} scaleTo={0.88} style={{ width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: fmt.italic ? t.tint + '22' : 'transparent' }}>
-              <Text style={[font.subhead, { color: fmt.italic ? t.tint : t.text, fontWeight: '600', fontStyle: 'italic' }]}>I</Text>
+              <Text style={[font.subhead, { color: fmt.italic ? t.tint : t.text, fontFamily: fonts.semibold, fontStyle: 'italic' }]}>I</Text>
             </Tap>
             <Tap onPress={() => exec('underline')} scaleTo={0.88} style={{ width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: fmt.underline ? t.tint + '22' : 'transparent' }}>
-              <Text style={[font.subhead, { color: fmt.underline ? t.tint : t.text, fontWeight: '600', textDecorationLine: 'underline' }]}>U</Text>
+              <Text style={[font.subhead, { color: fmt.underline ? t.tint : t.text, fontFamily: fonts.semibold, textDecorationLine: 'underline' }]}>U</Text>
             </Tap>
             <View style={{ width: 1, height: 22, backgroundColor: t.separator, marginHorizontal: 6 }} />
             <ToolBtn label={fontLabel} onPress={() => setMenu('font')} />
@@ -195,7 +195,7 @@ export default function DiaryScreen() {
               <Pressable disabled={pageIndex === 0} onPress={() => turnTo(pageIndex - 1, -1)} hitSlop={10} style={{ opacity: pageIndex === 0 ? 0.3 : 1, padding: 4 }}>
                 <Ionicons name="chevron-back" size={20} color={t.tint} />
               </Pressable>
-              <Text style={[font.footnote, { color: t.textSecondary, marginHorizontal: 12, fontWeight: '600' }]}>
+              <Text style={[font.footnote, { color: t.textSecondary, marginHorizontal: 12, fontFamily: fonts.semibold }]}>
                 Page {Math.min(pageIndex, pages.length - 1) + 1} of {pages.length}
               </Text>
               <Pressable disabled={pageIndex >= pages.length - 1} onPress={() => turnTo(pageIndex + 1, 1)} hitSlop={10} style={{ opacity: pageIndex >= pages.length - 1 ? 0.3 : 1, padding: 4 }}>
@@ -204,7 +204,7 @@ export default function DiaryScreen() {
             </View>
             <Pressable onPress={addPage} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', padding: 4 }}>
               <Ionicons name="add-circle" size={22} color={t.tint} />
-              <Text style={[font.footnote, { color: t.tint, fontWeight: '600', marginLeft: 3 }]}>Page</Text>
+              <Text style={[font.footnote, { color: t.tint, fontFamily: fonts.semibold, marginLeft: 3 }]}>Page</Text>
             </Pressable>
           </View>
         </Card>
