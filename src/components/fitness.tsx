@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { Line, Path } from 'react-native-svg';
 import Ring from './Ring';
 import type { SleepStageType } from '../lib/ring/protocol';
@@ -146,6 +146,35 @@ export function Stat({ label, value, unit, color }: { label: string; value: stri
         {value}
         {unit ? <Text style={[font.footnote, { color: t.textSecondary, fontFamily: fonts.medium }]}> {unit}</Text> : null}
       </Text>
+    </View>
+  );
+}
+
+/**
+ * A capsule that fills like liquid: the level springs in with a little overshoot and
+ * the leading edge sloshes gently (Pebble).
+ */
+export function LiquidBar({ value, goal, color, height = 22, track }: { value: number; goal: number; color: string; height?: number; track?: string }) {
+  const ratio = goal > 0 ? Math.max(0, Math.min(1, value / goal)) : 0;
+  const level = useSharedValue(0);
+  const slosh = useSharedValue(0);
+  useEffect(() => {
+    level.value = withSpring(ratio, { damping: 11, stiffness: 80, mass: 1 });
+  }, [ratio, level]);
+  useEffect(() => {
+    slosh.value = withRepeat(withTiming(1, { duration: 800, easing: Easing.inOut(Easing.sin) }), -1, true);
+  }, [slosh]);
+  const fillStyle = useAnimatedStyle(() => {
+    const k = (slosh.value - 0.5) * 2; // -1 … 1
+    return {
+      width: `${Math.max(level.value > 0.001 ? 6 : 0, level.value * 100)}%`,
+      borderTopRightRadius: height * (0.5 + 0.35 * k),
+      borderBottomRightRadius: height * (0.5 - 0.35 * k),
+    };
+  });
+  return (
+    <View style={{ height, borderRadius: height / 2, backgroundColor: track ?? color + '2E', overflow: 'hidden' }}>
+      <Animated.View style={[{ height, backgroundColor: color, borderTopLeftRadius: height / 2, borderBottomLeftRadius: height / 2 }, fillStyle]} />
     </View>
   );
 }

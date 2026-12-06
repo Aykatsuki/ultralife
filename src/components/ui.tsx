@@ -36,6 +36,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-g
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+import Svg, { Defs, Pattern, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clay, font, radius, springs, useTheme, fonts } from '../theme';
 
@@ -616,4 +617,44 @@ export function Wobble({ children, active = true, style }: { children: React.Rea
   }, [active, v]);
   const a = useAnimatedStyle(() => ({ transform: [{ scaleX: 1 + v.value * 0.04 }, { scaleY: 1 - v.value * 0.03 }] }));
   return <Animated.View style={[style, a]}>{children}</Animated.View>;
+}
+
+/** Diagonal red hatch, laid behind anything that's over target so it reads without colour. */
+export function Hatch({ color = '#E5243B', radius: r = 999 }: { color?: string; radius?: number }) {
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: r, overflow: 'hidden' }]}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <Pattern id="ulHatch" patternUnits="userSpaceOnUse" width={9} height={9} patternTransform="rotate(45)">
+            <Rect x={0} y={0} width={9} height={9} fill={color} />
+            <Rect x={0} y={0} width={3.5} height={9} fill="#000" opacity={0.14} />
+          </Pattern>
+        </Defs>
+        <Rect x={0} y={0} width="100%" height="100%" fill="url(#ulHatch)" />
+      </Svg>
+    </View>
+  );
+}
+
+/** Small pill label. Tone "over" is red, hatched and wobbling. */
+export function Chip({ text, tone = 'violet', mono }: { text: string; tone?: 'violet' | 'amber' | 'grey' | 'marigold' | 'green' | 'over'; mono?: boolean }) {
+  const t = useTheme();
+  const tones = {
+    violet: [t.tintSoft, t.tint],
+    amber: [t.dark ? '#3A2C17' : '#FFF1DC', t.dark ? '#FFC870' : '#B45309'],
+    grey: [t.cardAlt, t.textSecondary],
+    marigold: [t.nutritionSoft, t.nutritionInk],
+    green: [t.prayerSoft, t.prayerDeep],
+    over: ['#E5243B', '#fff'],
+  } as const;
+  const [bg, fg] = tones[tone];
+  const body = (
+    <View style={{ borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: bg, overflow: 'hidden' }}>
+      {tone === 'over' ? <Hatch /> : null}
+      <Text style={[mono ? font.num : font.caption, { color: fg, fontSize: 12 }]} numberOfLines={1}>
+        {text}
+      </Text>
+    </View>
+  );
+  return tone === 'over' ? <Wobble>{body}</Wobble> : body;
 }

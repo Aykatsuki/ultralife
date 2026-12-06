@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import DateBar from '../../components/DateBar';
 import Ring from '../../components/Ring';
-import { ActivityRings, Bars, fitColors, LineChart, StageBar, Stat, stageColors } from '../../components/fitness';
+import { ActivityRings, Bars, LiquidBar, fitColors, LineChart, StageBar, Stat, stageColors } from '../../components/fitness';
 import { Button, Card, Empty, Field, haptic, Screen, SectionTitle, Sheet, Tap } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { setDocData, useCollection, newId } from '../../lib/data';
@@ -97,21 +97,21 @@ export default function FitnessScreen() {
 
       <Animated.View key={date} entering={FadeIn.duration(220)}>
         {/* ------------------------------------------------ Activity */}
-        <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <ActivityRings
-            size={148}
-            values={[
-              { value: totals.activeKcal, goal: goals.activeKcal, color: fitColors.move },
-              { value: totals.activeMin, goal: goals.activeMin, color: fitColors.exercise },
-              { value: steps, goal: goals.steps, color: fitColors.steps },
-            ]}
-          />
-          <View style={{ flex: 1, marginLeft: 18, gap: 10 }}>
-            <RingStat label="Move" value={`${totals.activeKcal}`} goal={`/${goals.activeKcal} kcal`} color={fitColors.move} />
-            <RingStat label="Exercise" value={`${totals.activeMin}`} goal={`/${goals.activeMin} min`} color={fitColors.exercise} />
-            <RingStat label="Steps" value={steps.toLocaleString('en-GB')} goal={`/${(goals.steps / 1000).toFixed(goals.steps % 1000 ? 1 : 0)}k`} color={fitColors.steps} />
-            <Text style={[font.footnote, { color: t.textSecondary }]}>{totals.distanceKm.toFixed(2)} km</Text>
-          </View>
+        <Card style={{ gap: 12 }}>
+          {[
+            ['Move', totals.activeKcal, goals.activeKcal, fitColors.move, `${totals.activeKcal}/${goals.activeKcal}`],
+            ['Exercise', totals.activeMin, goals.activeMin, fitColors.exercise, `${totals.activeMin}/${goals.activeMin}`],
+            ['Steps', steps, goals.steps, fitColors.steps, `${steps >= 1000 ? (steps / 1000).toFixed(1) + 'k' : steps}/${(goals.steps / 1000).toFixed(goals.steps % 1000 ? 1 : 0)}k`],
+          ].map(([label, v, g, color, txt]) => (
+            <View key={label as string} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Text style={[font.subhead, { width: 70, color: t.text, fontFamily: fonts.bold }]}>{label as string}</Text>
+              <View style={{ flex: 1 }}>
+                <LiquidBar value={v as number} goal={g as number} color={color as string} height={22} />
+              </View>
+              <Text style={[font.num, { width: 74, textAlign: 'right', fontSize: 12, color: t.textSecondary }]}>{txt as string}</Text>
+            </View>
+          ))}
+          <Text style={[font.footnote, { color: t.textSecondary }]}>{totals.distanceKm.toFixed(2)} km today</Text>
         </Card>
 
         {data?.hourly?.some((v) => v > 0) ? (

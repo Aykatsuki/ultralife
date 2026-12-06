@@ -18,11 +18,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
-import { pack, sizeFor, Slot, SPAN, WidgetItem, WidgetSize, WIDGET_INFO } from '../lib/dashboard';
+import { COLS, pack, sizeFor, Slot, WidgetItem, WidgetSize, WIDGET_INFO } from '../lib/dashboard';
 import { clay, springs, useTheme } from '../theme';
 import { Bob, haptic, Tap } from './ui';
 
-const GAP = 16;
+const GAP = 14;
 type Rect = Slot & { id: string };
 
 type Props = {
@@ -43,8 +43,8 @@ type Props = {
  *  - Tap ⊖ to remove. All motion runs on the UI thread.
  */
 export default function WidgetGrid({ items, width, edit, onEnterEdit, onChange, onOpen, renderWidget }: Props) {
-  const cellW = (width - GAP) / 2;
-  const rowH = Math.round(cellW * 0.98);
+  const cellW = (width - (COLS - 1) * GAP) / COLS;
+  const rowH = (cellW - GAP) / 2; // one row unit: two units + a gap make a round bubble
   const { slots, height } = useMemo(() => pack(items, cellW, rowH, GAP), [items, cellW, rowH]);
 
   const rects = useSharedValue<Rect[]>([]);
@@ -263,8 +263,8 @@ function Shell({
           z.value = 50;
         })
         .onUpdate((e) => {
-          const cols = baseW.value + e.translationX > cellW * 1.45 ? 2 : 1;
-          const rows = baseH.value + e.translationY > rowH * 1.45 ? 2 : 1;
+          const cols = baseW.value + e.translationX > cellW * 1.6 ? 3 : 1;
+          const rows = Math.max(2, Math.min(5, Math.round((baseH.value + e.translationY + GAP) / (rowH + GAP))));
           const key = cols * 10 + rows;
           if (key !== lastKey.value) {
             lastKey.value = key;
@@ -306,16 +306,20 @@ function Shell({
   }));
 
   const canResize = info.sizes.length > 1;
-  const [cols, rows] = SPAN[item.size];
+  const biggest = item.size === info.sizes[info.sizes.length - 1];
 
   return (
     <GestureDetector gesture={pan}>
-      <Animated.View style={[styles.shell, { shadowColor: t.shadow, shadowOffset: { width: 0, height: 10 } }, style]}>
+      <Animated.View style={[styles.shell, { shadowColor: t.shadow, shadowOffset: { width: 0, height: 10 }, borderRadius: item.size === 'small' || item.size === 'strip' ? slot.h / 2 : 32 }, style]}>
         <Bob active={item.size === 'small' && !edit} delay={(index % 3) * 420} amount={3} style={{ flex: 1 }}>
           <View
             style={[
               styles.card,
-              { borderRadius: item.size === 'small' ? 44 : 32, backgroundColor: info.dark ? t.prayer : t.card },
+              {
+                // small = round bubble, strip = pill, wide/large = rounded slab
+                borderRadius: item.size === 'small' || item.size === 'strip' ? slot.h / 2 : 32,
+                backgroundColor: info.dark ? t.prayer : item.size === 'small' && info.bubble ? info.bubble : t.card,
+              },
               t.dark ? clay(t) : null,
             ]}
             pointerEvents={edit ? 'none' : 'auto'}
@@ -342,7 +346,7 @@ function Shell({
           <GestureDetector gesture={resizeGesture}>
             <Animated.View entering={ZoomIn.springify().damping(14)} exiting={ZoomOut.duration(120)} style={styles.resize} hitSlop={12}>
               <View style={[styles.badge, { backgroundColor: t.tint }]}>
-                <Ionicons name={cols === 2 && rows === 2 ? 'contract' : 'expand'} size={14} color="#fff" />
+                <Ionicons name={biggest ? 'contract' : 'expand'} size={14} color="#fff" />
               </View>
             </Animated.View>
           </GestureDetector>
@@ -355,8 +359,8 @@ function Shell({
 const styles = StyleSheet.create({
   shell: { position: 'absolute', left: 0, top: 0 },
   card: { flex: 1, borderRadius: 32, overflow: 'hidden' },
-  remove: { position: 'absolute', top: 6, left: 6 },
-  resize: { position: 'absolute', right: 6, bottom: 6 },
+  remove: { position: 'absolute', top: 0, left: 0 },
+  resize: { position: 'absolute', right: 0, bottom: 0 },
   badge: {
     width: 30,
     height: 30,

@@ -9,9 +9,9 @@ import { Button, Card, haptic, Row, Screen, SectionTitle, Segmented, Sheet } fro
 import { useAuth } from '../lib/auth';
 import { formatTime, fromKey, todayKey } from '../lib/dates';
 import { useCompass } from '../lib/heading';
-import { angleDiff, clockCountdown, countdown, METHODS, nextPrayer, PrayerName, qiblaBearing, timesFor, useLocation, useNow } from '../lib/prayer';
+import { angleDiff, clockCountdown, countdown, FIVE, METHODS, nextPrayer, PrayerName, qiblaBearing, timesFor, useLocation, useNow } from '../lib/prayer';
 import { Madhab, notifyPrefs, PrayerKey } from '../lib/types';
-import { font, useTheme, fonts } from '../theme';
+import { clay, font, useTheme, fonts } from '../theme';
 
 const ARABIC: Record<PrayerName, string> = {
   Fajr: 'الفجر',
@@ -79,7 +79,30 @@ export default function PrayerScreen() {
   };
 
   return (
-    <Screen title="Prayer" subtitle={coords.city ?? 'Your location'} bg={t.dark ? t.bg : '#EEF7F3'}>
+    <Screen
+      title="Prayer"
+      subtitle={coords.city ?? 'Your location'}
+      bg={t.dark ? t.bg : '#EEF7F3'}
+      right={
+        <View accessibilityRole="radiogroup" accessibilityLabel="Madhab (affects Asr)" style={[{ flexDirection: 'row', backgroundColor: t.card, borderRadius: 999, padding: 4 }, clay(t)]}>
+          {(['hanafi', 'shafi'] as Madhab[]).map((m) => (
+            <Pressable
+              key={m}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: madhab === m }}
+              onPress={() => {
+                if (madhab === m) return;
+                haptic('select');
+                updateProfile((p) => ({ ...p, settings: { ...p.settings, madhab: m } }));
+              }}
+              style={{ borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7, backgroundColor: madhab === m ? t.prayer : 'transparent' }}
+            >
+              <Text style={[font.footnote, { fontFamily: fonts.bold, color: madhab === m ? '#fff' : t.textSecondary }]}>{m === 'hanafi' ? 'Hanafi' : 'Shafiʿi'}</Text>
+            </Pressable>
+          ))}
+        </View>
+      }
+    >
       <View
         style={{
           backgroundColor: t.prayer,
@@ -96,7 +119,7 @@ export default function PrayerScreen() {
         <Animated.View key={next.name} entering={FadeIn.duration(600)} style={{ flexDirection: 'row', alignItems: 'center' }}>
           <View style={{ flex: 1 }}>
             <Text style={[font.footnote, { color: 'rgba(255,255,255,0.85)', fontFamily: fonts.semibold }]}>
-              {next.name} at {formatTime(next.time)}
+              {next.name} in
             </Text>
             <Text style={[font.num, { color: '#fff', fontSize: 42, letterSpacing: -2, marginTop: 2 }]}>{clockCountdown(next.time.getTime() - now.getTime())}</Text>
           </View>
@@ -104,7 +127,46 @@ export default function PrayerScreen() {
         </Animated.View>
       </View>
 
-      <View style={{ marginTop: 16 }}>
+      <Card style={{ alignItems: 'center', paddingVertical: 22, marginTop: 14 }}>
+        <Compass rotation={rotation} facing={facing} ready={heading != null} qibla={qibla} tolerance={tol} size={236} />
+        <Text style={[font.title, { color: facing ? t.prayerDeep : t.text, marginTop: 18 }]}>
+          {facing ? 'The bubble has settled' : heading == null ? 'Qibla' : `Turn ${diff > 0 ? 'right' : 'left'} ${Math.abs(Math.round(diff))}°`}
+        </Text>
+        <Text style={[font.subhead, { color: t.textSecondary, marginTop: 4, fontVariant: ['tabular-nums'] }]}>
+          Qibla {Math.round(qibla)}° · range {Math.round(qibla - tol)}°–{Math.round(qibla + tol)}°{heading != null ? ` · you ${heading}°` : ''}
+        </Text>
+        {accuracy < 2 ? (
+          <Text style={[font.footnote, { color: '#FF9500', marginTop: 8, textAlign: 'center' }]}>Compass needs calibrating — move your phone in a figure-of-eight.</Text>
+        ) : null}
+        <Text style={[font.footnote, { color: t.textTertiary, marginTop: 8, textAlign: 'center' }]}>Hold your phone flat and turn until the bubble rests under the notch. Keep away from metal and magnets.</Text>
+      </Card>
+
+
+      {/* today's prayers as a row of bubbles — tap one to turn its reminder on or off */}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 18, paddingHorizontal: 2 }}>
+        {FIVE.map((n) => {
+          const today = timesFor((() => { const d = new Date(now); d.setHours(12); return d; })(), coords, method, madhab);
+          const isNext = n === next.name && next.time.toDateString() === now.toDateString();
+          const bellOn = prefs.prayersOn && prefs.prayers[n as PrayerKey];
+          return (
+            <Pressable key={n} onPress={() => toggleBell(n as PrayerKey)} style={{ alignItems: 'center', gap: 5 }} accessibilityLabel={`${n} ${formatTime(today[n])}, reminder ${bellOn ? 'on' : 'off'}`}>
+              <View
+                style={[
+                  { width: isNext ? 64 : 58, height: isNext ? 64 : 58, marginTop: isNext ? -3 : 0, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: isNext ? t.text : t.card },
+                  isNext ? { shadowColor: t.text, shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6 } : clay(t),
+                ]}
+              >
+                <Text style={[font.num, { fontSize: isNext ? 14 : 13, color: isNext ? t.bg : t.text }]}>{formatTime(today[n])}</Text>
+              </View>
+              <Text style={[font.caption, { color: isNext ? t.text : t.textSecondary, fontFamily: isNext ? fonts.display : fonts.semibold }]}>{n}</Text>
+              <Ionicons name={bellOn ? 'notifications' : 'notifications-off-outline'} size={12} color={bellOn ? t.prayerDeep : t.textTertiary} />
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <SectionTitle>Prayer times</SectionTitle>
+      <View>
         <DateBar date={date} onChange={setDate} allowFuture />
       </View>
 
@@ -153,33 +215,8 @@ export default function PrayerScreen() {
       </Animated.View>
       <Text style={[font.footnote, { color: t.textTertiary, marginTop: 8, marginLeft: 4 }]}>Tap a bell to turn that prayer’s notification on or off.</Text>
 
-      <SectionTitle>Qibla</SectionTitle>
-      <Card style={{ alignItems: 'center', paddingVertical: 24 }}>
-        <Compass rotation={rotation} facing={facing} ready={heading != null} qibla={qibla} tolerance={tol} size={280} />
-        <Text style={[font.title, { color: facing ? t.prayerDeep : t.text, marginTop: 18 }]}>
-          {facing ? 'The bubble has settled' : heading == null ? 'Qibla' : `Turn ${diff > 0 ? 'right' : 'left'} ${Math.abs(Math.round(diff))}°`}
-        </Text>
-        <Text style={[font.subhead, { color: t.textSecondary, marginTop: 4, fontVariant: ['tabular-nums'] }]}>
-          Qibla {Math.round(qibla)}° · range {Math.round(qibla - tol)}°–{Math.round(qibla + tol)}°{heading != null ? ` · you ${heading}°` : ''}
-        </Text>
-        {accuracy < 2 ? (
-          <Text style={[font.footnote, { color: '#FF9500', marginTop: 8, textAlign: 'center' }]}>Compass needs calibrating — move your phone in a figure-of-eight.</Text>
-        ) : null}
-        <Text style={[font.footnote, { color: t.textTertiary, marginTop: 8, textAlign: 'center' }]}>Hold your phone flat and turn until the bubble rests under the notch. Keep away from metal and magnets.</Text>
-      </Card>
-
       <SectionTitle>Calculation</SectionTitle>
-      <Card style={{ paddingVertical: 12 }}>
-        <Text style={[font.footnote, { color: t.textSecondary, marginBottom: 8 }]}>Madhab (affects Asr)</Text>
-        <Segmented<Madhab>
-          options={[
-            { label: 'Hanafi', value: 'hanafi' },
-            { label: 'Shafi’i / Maliki / Hanbali', value: 'shafi' },
-          ]}
-          value={madhab}
-          onChange={(v) => updateProfile((p) => ({ ...p, settings: { ...p.settings, madhab: v } }))}
-        />
-        <View style={{ height: 8 }} />
+      <Card style={{ paddingVertical: 4 }}>
         <Row label="Method" value={METHODS.find((m) => m.id === method)?.label.replace(/ \(.*\)/, '')} onPress={() => setMethodOpen(true)} last />
       </Card>
 

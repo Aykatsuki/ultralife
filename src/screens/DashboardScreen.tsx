@@ -13,7 +13,7 @@ import { DEFAULT_LAYOUT, sanitize, WidgetItem, WidgetSize, WidgetType, WIDGET_IN
 import { useNow } from '../lib/prayer';
 import { font, useTheme, fonts } from '../theme';
 
-const SIZE_LABEL: Record<WidgetSize, string> = { small: 'Small', wide: 'Wide', large: 'Large' };
+const SIZE_LABEL: Record<WidgetSize, string> = { small: 'Bubble', strip: 'Pill', wide: 'Slab', large: 'Tall slab' };
 
 export default function DashboardScreen() {
   const t = useTheme();
@@ -22,7 +22,7 @@ export default function DashboardScreen() {
   const { width } = useWindowDimensions();
   const { profile } = useAuth();
   const now = useNow(60000);
-  const stored = useDoc<{ items: WidgetItem[] }>('settings', 'dashboard', () => ({ items: DEFAULT_LAYOUT }));
+  const stored = useDoc<{ items: WidgetItem[] }>('settings', 'dashboard-v2', () => ({ items: DEFAULT_LAYOUT }));
   const [items, setItems] = useState<WidgetItem[] | null>(null);
   const [edit, setEdit] = useState(false);
   const [gallery, setGallery] = useState(false);
