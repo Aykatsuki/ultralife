@@ -5,6 +5,8 @@ import { addDays, todayKey } from '../dates';
 import { patchFitness, summariseHr, summariseSleep, summariseSteps } from '../fitness';
 import { fromBase64, toBase64 } from './base64';
 import * as P from './protocol';
+import { DemoBleManager, DEMO_RING_NAME } from './demo';
+import { notifyNow } from '../notifications';
 
 /* ------------------------------------------------------------------ library */
 
@@ -25,7 +27,9 @@ const Ble = loadBle();
 export const ringSupported = !!Ble;
 
 let manager: any = null;
-function mgr() {
+let demoManager: DemoBleManager | null = null;
+function mgr(): any {
+  if (state.demo) return (demoManager ??= new DemoBleManager());
   if (!Ble) return null;
   if (!manager) {
     try {
@@ -51,7 +55,17 @@ export type RingState = {
   liveSteps?: number;
   measuring?: P.RealtimeKind | null;
   streaming?: boolean;
+  /** Using the simulated demo ring instead of Bluetooth. */
+  demo?: boolean;
+  /** Progress of a first-time pairing, for the pairing animation. */
+  pairing?: PairingState;
 };
+
+export type PairingStage = 'connecting' | 'connected' | 'setup' | 'syncing' | 'ready' | 'failed';
+export type PairingState = { stage: PairingStage; name: string; progress: number; days?: number; error?: string; notified?: boolean };
+
+/** True when a ring can be used: real Bluetooth (installed app) or the demo ring. */
+export const ringAvailable = () => ringSupported || !!state.demo;
 
 let state: RingState = { status: ringSupported ? 'unpaired' : 'unsupported' };
 const subs = new Set<() => void>();
@@ -82,12 +96,18 @@ function loadPaired() {
       .then((raw) => {
         if (!raw) return;
         const d = JSON.parse(raw);
-        if (d.device) set({ device: d.device, lastSync: d.lastSync, status: ringSupported ? 'disconnected' : 'unsupported' });
+        const demo = !!d.demo;
+        set({
+          demo,
+          device: d.device,
+          lastSync: d.lastSync,
+          status: ringSupported || demo ? (d.device ? 'disconnected' : 'unpaired') : 'unsupported',
+        });
       })
       .catch(() => {});
   return loaded;
 }
-const persist = () => AsyncStorage.setItem(KEY, JSON.stringify({ device: state.device, lastSync: state.lastSync })).catch(() => {});
+const persist = () => AsyncStorage.setItem(KEY, JSON.stringify({ device: state.device, lastSync: state.lastSync, demo: !!state.demo })).catch(() => {});
 
 let weightKg = 70;
 /** Body weight improves the calorie estimate when the ring's own figure looks wrong. */
@@ -109,7 +129,7 @@ function friendly(e: any): string {
 }
 
 async function askPermissions() {
-  if (Platform.OS !== 'android') return true;
+  if (state.demo || Platform.OS !== 'android') return true;
   const api = Number(Platform.Version);
   const P_ = PermissionsAndroid.PERMISSIONS as any;
   const perms: string[] = api >= 31 ? [P_.BLUETOOTH_SCAN, P_.BLUETOOTH_CONNECT, P_.ACCESS_FINE_LOCATION] : [P_.ACCESS_FINE_LOCATION];
@@ -119,6 +139,7 @@ async function askPermissions() {
 }
 
 async function ensurePoweredOn() {
+  if (state.demo) return;
   const m = mgr();
   if (!m) throw new Error('Bluetooth isn’t available in this version of the app.');
   let s: string = await m.state();
@@ -256,21 +277,71 @@ export async function disconnect() {
   const id = device?.id;
   cleanup();
   if (m && id) await m.cancelDeviceConnection(id).catch(() => {});
-  if (state.device && ringSupported) set({ status: 'disconnected', streaming: false, measuring: null, liveSteps: undefined });
+  if (state.device && ringAvailable()) set({ status: 'disconnected', streaming: false, measuring: null, liveSteps: undefined });
 }
 
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+function pairing(p: Partial<PairingState>) {
+  if (state.pairing) set({ pairing: { ...state.pairing, ...p } });
+}
+
+/**
+ * Pair a ring for the first time: connect, set it up and download its history,
+ * reporting each stage for the pairing animation, then confirm with a notification.
+ */
 export async function pair(r: FoundRing) {
   await disconnect();
-  set({ device: { id: r.id, name: r.name }, lastSync: undefined, battery: undefined, status: 'disconnected', error: undefined });
+  set({
+    device: { id: r.id, name: r.name },
+    lastSync: undefined,
+    battery: undefined,
+    status: 'disconnected',
+    error: undefined,
+    pairing: { stage: 'connecting', name: r.name, progress: 0.08 },
+  });
   await persist();
-  await sync({ firstTime: true });
+  try {
+    await connect();
+    pairing({ stage: 'connected', progress: 0.3 });
+    await pause(900); // let the "paired" moment land
+    await sync({ firstTime: true });
+    pairing({ stage: 'ready', progress: 1 });
+    const notified = await notifyNow(
+      'Ring connected',
+      `${r.name} is paired and ready. Your activity, heart rate, sleep and stress will now sync to UltraLife automatically.`,
+      { screen: 'Fitness' },
+      'device',
+    ).catch(() => false);
+    pairing({ notified });
+  } catch (e: any) {
+    pairing({ stage: 'failed', error: e?.message ?? 'Couldn’t connect to the ring.' });
+    throw e;
+  }
 }
+
+/** Hide the pairing card once the user has seen it. */
+export const clearPairing = () => set({ pairing: undefined });
 
 export async function forget() {
   await disconnect();
-  await AsyncStorage.removeItem(KEY).catch(() => {});
-  set({ device: undefined, lastSync: undefined, battery: undefined, status: ringSupported ? 'unpaired' : 'unsupported', error: undefined });
+  set({ device: undefined, lastSync: undefined, battery: undefined, status: ringAvailable() ? 'unpaired' : 'unsupported', error: undefined, pairing: undefined });
+  await persist();
 }
+
+/** Use a simulated ring, for demos or trying the app without one. */
+export async function enableDemo() {
+  await disconnect();
+  set({ demo: true, device: undefined, lastSync: undefined, battery: undefined, status: 'unpaired', error: undefined, pairing: undefined });
+  await persist();
+}
+
+export async function disableDemo() {
+  await disconnect();
+  set({ demo: false, device: undefined, lastSync: undefined, battery: undefined, status: ringSupported ? 'unpaired' : 'unsupported', error: undefined, pairing: undefined });
+  await persist();
+}
+
+export { DEMO_RING_NAME };
 
 /* ------------------------------------------------------------------ requests */
 
@@ -365,6 +436,7 @@ async function doSync({ firstTime }: { firstTime?: boolean }) {
     const bat = await request(P.batteryPacket(), P.CMD.BATTERY, P.parseBattery).catch(() => null);
     if (bat) set({ battery: bat.level, charging: bat.charging });
 
+    pairing({ stage: 'setup', progress: 0.45 });
     if (firstTime || !state.lastSync) {
       // Ask the ring to record heart rate every 5 minutes, plus SpO2 and HRV, all day.
       await request(P.hrLogSettingsPacket(true, 5), P.CMD.HR_LOG_SETTINGS, () => true, { timeout: 2500 }).catch(() => {});
@@ -377,8 +449,10 @@ async function doSync({ firstTime }: { firstTime?: boolean }) {
     const days = Math.max(1, Math.min(7, since));
     const today = todayKey();
 
+    pairing({ stage: 'syncing', progress: 0.55, days });
     for (let d = 0; d < days; d++) {
       const date = addDays(today, -d);
+      pairing({ progress: 0.55 + (0.35 * d) / days });
       set({ progress: days > 1 ? `Syncing ${d === 0 ? 'today' : `${d} day${d === 1 ? '' : 's'} ago`}…` : 'Syncing today…' });
 
       const slots = await request(P.stepsPacket(d), P.CMD.STEPS, P.stepsParser(), { timeout: 4000 }).catch(() => null);
@@ -410,6 +484,7 @@ async function doSync({ firstTime }: { firstTime?: boolean }) {
       await patchFitness(today, (f) => ({ ...f, stress, stressAvg: hrvAvg(stress) }));
     }
 
+    pairing({ progress: 0.93 });
     if (hasBig) {
       set({ progress: 'Syncing sleep…' });
       const raw = await request(P.bigDataRequest(P.BIG.SLEEP), P.CMD.BIG_DATA, P.bigDataAssembler(P.BIG.SLEEP), { big: true, timeout: 5000 }).catch(
@@ -516,11 +591,10 @@ export function useRingAutoSync(weight?: number) {
     setRingWeight(weight);
   }, [weight]);
   useEffect(() => {
-    if (!ringSupported) return;
     let cancelled = false;
     const maybeSync = async () => {
       await loadPaired();
-      if (cancelled || !state.device) return;
+      if (cancelled || !state.device || !ringAvailable()) return;
       if (state.lastSync && Date.now() - state.lastSync < 10 * 60000) return;
       sync().catch(() => {});
     };

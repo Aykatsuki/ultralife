@@ -81,6 +81,13 @@ export async function ensureNotificationSetup(ask = true): Promise<boolean> {
         lightColor: '#5E5CE6',
         lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
       });
+      await Notifications.setNotificationChannelAsync('device', {
+        name: 'Smart ring',
+        importance: Notifications.AndroidImportance.HIGH,
+        sound: 'default',
+        vibrationPattern: [0, 120, 80, 120],
+        lightColor: '#30D158',
+      });
       await Notifications.setNotificationChannelAsync('tasks', {
         name: 'To-do deadlines',
         importance: Notifications.AndroidImportance.HIGH,
@@ -201,6 +208,24 @@ export function syncTaskNotifications(enabled: boolean) {
       }
     }
   });
+}
+
+/**
+ * Show a notification right away (e.g. "Ring connected"). Doesn't ask for permission:
+ * if notifications are off or unavailable (Expo Go), it returns false so the caller
+ * can show an in-app banner instead.
+ */
+export async function notifyNow(title: string, body: string, data: Record<string, any> = {}, channelId = 'tasks') {
+  if (!N || !(await notificationsAllowed())) return false;
+  try {
+    await Notifications.scheduleNotificationAsync({
+      content: { title, body, data, sound: 'default' },
+      trigger: Platform.OS === 'android' ? ({ channelId } as any) : null,
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function sendTestNotification() {

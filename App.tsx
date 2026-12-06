@@ -13,6 +13,7 @@ import { AuthProvider, useAuth } from './src/lib/auth';
 import { navigationRef, NotificationsManager } from './src/lib/notifications';
 import { springs, useTheme } from './src/theme';
 import { haptic } from './src/components/ui';
+import Banner from './src/components/Banner';
 import type { RootStack, TabsParams } from './src/navigation';
 import { AuthStack, ForgotScreen, LoginScreen, SignUpScreen } from './src/screens/auth/AuthScreens';
 import DashboardScreen from './src/screens/DashboardScreen';
@@ -161,6 +162,7 @@ export default function App() {
         <AuthProvider>
           <StatusBar style={t.dark ? 'light' : 'dark'} />
           <Navigation />
+          <Banner />
         </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

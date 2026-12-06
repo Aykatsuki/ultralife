@@ -25,7 +25,9 @@ import {
   WorkoutType,
   FitnessDay,
 } from '../../lib/fitness';
-import { FoundRing, findRing, forget, measure, pair, ringSupported, scan, sync, useRing } from '../../lib/ring/ring';
+import { clearPairing, disableDemo, enableDemo, FoundRing, findRing, forget, getRing, measure, pair, ringSupported, scan, sync, useRing } from '../../lib/ring/ring';
+import PairingCard from '../../components/PairingCard';
+import { showBanner } from '../../components/Banner';
 import type { RealtimeKind } from '../../lib/ring/protocol';
 import type { WeightEntry } from '../../lib/types';
 import { font, useTheme } from '../../theme';
@@ -72,13 +74,16 @@ export default function FitnessScreen() {
 
   return (
     <Screen title="Fitness" right={<RingPill onPress={() => setSheet('ring')} />}>
-      {!ringSupported ? (
-        <Card style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
-          <Ionicons name="information-circle" size={22} color={t.tint} />
-          <Text style={[font.footnote, { color: t.textSecondary, flex: 1, marginLeft: 10 }]}>
-            Connecting your ring needs the installed app (APK). Workouts, weight and goals still work here.
-          </Text>
-        </Card>
+      {!ringSupported && !ring.demo ? (
+        <Tap onPress={() => setSheet('ring')} scaleTo={0.98}>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
+            <Ionicons name="information-circle" size={22} color={t.tint} />
+            <Text style={[font.footnote, { color: t.textSecondary, flex: 1, marginLeft: 10 }]}>
+              Connecting a real ring needs the installed app (APK). Tap to try the demo ring.
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color={t.textTertiary} />
+          </Card>
+        </Tap>
       ) : ring.progress ? (
         <Animated.View entering={FadeInDown} exiting={FadeOut}>
           <Card style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
@@ -143,7 +148,7 @@ export default function FitnessScreen() {
             <Stat label="HRV" value={data?.spot?.hrv ? String(data.spot.hrv.value) : data?.hrvAvg ? String(data.hrvAvg) : '—'} unit="ms" color={fitColors.hrv} />
             <Stat label="Last reading" value={data?.spot?.hr ? String(data.spot.hr.value) : '—'} unit="bpm" />
           </View>
-          {isToday && ringSupported && ring.device ? <MeasureRow /> : null}
+          {isToday && (ringSupported || ring.demo) && ring.device ? <MeasureRow /> : null}
         </Card>
 
         {/* ------------------------------------------------ Stress */}
@@ -511,17 +516,26 @@ function RingSheet({ visible, onClose }: { visible: boolean; onClose: () => void
     }
   };
 
-  const doPair = async (f: FoundRing) => {
+  const doPair = (f: FoundRing) => {
     stopScan();
-    setBusy(f.id);
     setError('');
-    try {
-      await pair(f);
-      haptic('success');
-    } catch (e: any) {
-      setError(e?.message ?? 'Couldn’t connect.');
-    }
-    setBusy('');
+    haptic('medium');
+    pair(f).catch(() => {}); // the pairing card shows progress and any error
+  };
+
+  const close = () => {
+    stopScan();
+    const p = getRing().pairing;
+    if (p?.stage === 'ready' || p?.stage === 'failed') clearPairing();
+    // Where system notifications aren't available (e.g. Expo Go), confirm in the app instead.
+    if (p?.stage === 'ready' && !p.notified)
+      showBanner({
+        title: 'Ring connected',
+        body: `${p.name} is paired and ready. Your activity, heart rate, sleep and stress will sync automatically.`,
+        icon: 'radio-button-on',
+        color: t.success,
+      });
+    onClose();
   };
 
   const action = async (name: string, fn: () => Promise<unknown>) => {
@@ -536,6 +550,12 @@ function RingSheet({ visible, onClose }: { visible: boolean; onClose: () => void
     setBusy('');
   };
 
+  const tryDemo = async () => {
+    await enableDemo();
+    haptic('light');
+    startScan();
+  };
+
   const statusText: Record<string, string> = {
     connected: 'Connected',
     syncing: 'Syncing…',
@@ -545,19 +565,48 @@ function RingSheet({ visible, onClose }: { visible: boolean; onClose: () => void
     unsupported: 'Needs the installed app',
   };
 
+  const demoLink = !r.demo ? (
+    <Pressable onPress={tryDemo} hitSlop={8} style={{ alignSelf: 'center', marginTop: 16, padding: 4 }}>
+      <Text style={[font.subhead, { color: t.tint }]}>No ring yet? Try the demo ring</Text>
+    </Pressable>
+  ) : null;
+
   return (
-    <Sheet visible={visible} onClose={onClose} title="Smart Ring">
-      <ScrollView style={{ maxHeight: 560 }} keyboardShouldPersistTaps="handled">
-        {!ringSupported ? (
-          <Text style={[font.subhead, { color: t.textSecondary, paddingBottom: 12 }]}>
-            Bluetooth isn’t available in Expo Go. Build and install the APK (see README), then pair your ring here.
-          </Text>
+    <Sheet visible={visible} onClose={close} title={r.pairing ? undefined : 'Smart Ring'}>
+      <ScrollView style={{ maxHeight: 600 }} keyboardShouldPersistTaps="handled">
+        {r.pairing ? (
+          <PairingCard
+            pairing={r.pairing}
+            battery={r.battery}
+            onDone={close}
+            onRetry={() => {
+              clearPairing();
+              startScan();
+            }}
+          />
+        ) : !ringSupported && !r.demo ? (
+          <>
+            <Text style={[font.subhead, { color: t.textSecondary }]}>
+              Connecting a real ring needs Bluetooth, which Expo Go doesn’t include. Build and install the APK (see README), then pair your ring here.
+            </Text>
+            <Text style={[font.subhead, { color: t.textSecondary, marginTop: 10 }]}>
+              Meanwhile, the demo ring simulates a Colmi R03 so you can try pairing, syncing and live readings.
+            </Text>
+            <Button title="Try the Demo Ring" onPress={tryDemo} style={{ marginTop: 16 }} />
+          </>
         ) : r.device ? (
           <>
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}>
               <View style={{ width: 52, height: 52, borderRadius: 26, borderWidth: 6, borderColor: t.text, marginRight: 14 }} />
               <View style={{ flex: 1 }}>
-                <Text style={[font.headline, { color: t.text }]}>{r.device.name}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Text style={[font.headline, { color: t.text }]}>{r.device.name}</Text>
+                  {r.demo ? (
+                    <View style={{ backgroundColor: t.tint + '22', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, marginLeft: 8 }}>
+                      <Text style={[font.caption, { color: t.tint, fontWeight: '700' }]}>DEMO</Text>
+                    </View>
+                  ) : null}
+                </View>
                 <Text style={[font.footnote, { color: r.status === 'connected' ? t.success : t.textSecondary }]}>
                   {statusText[r.status]}
                   {r.battery != null ? ` · ${r.battery}%${r.charging ? ' charging' : ''}` : ''}
@@ -581,14 +630,19 @@ function RingSheet({ visible, onClose }: { visible: boolean; onClose: () => void
                 }
               />
             </View>
+            {r.demo ? <Button title="Turn Off Demo Ring" kind="plain" onPress={() => action('demo', disableDemo)} style={{ marginTop: 6 }} /> : null}
             <Text style={[font.footnote, { color: t.textTertiary, marginTop: 12 }]}>
-              The ring records heart rate every 5 minutes and stress every 30, plus steps, sleep, SpO₂ and HRV. UltraLife syncs automatically when you open the app.
+              {r.demo
+                ? 'This is a simulated ring for demos. It behaves like a real Colmi R03, but its data is made up.'
+                : 'The ring records heart rate every 5 minutes and stress every 30, plus steps, sleep, SpO₂ and HRV. UltraLife syncs automatically when you open the app.'}
             </Text>
           </>
         ) : (
           <>
             <Text style={[font.subhead, { color: t.textSecondary }]}>
-              Put your ring on its charger for a moment to wake it, keep it next to your phone, then scan. If it’s paired to another app (e.g. QRing), close that app first.
+              {r.demo
+                ? 'Demo mode: scan to find a simulated Colmi R03 ring, then tap it to pair.'
+                : 'Put your ring on its charger for a moment to wake it, keep it next to your phone, then scan. If it’s paired to another app (e.g. QRing), close that app first.'}
             </Text>
             <Button title={scanning ? 'Scanning…' : 'Scan for Rings'} onPress={scanning ? stopScan : startScan} loading={false} style={{ marginTop: 14 }} />
             {found.map((f) => (
@@ -599,14 +653,15 @@ function RingSheet({ visible, onClose }: { visible: boolean; onClose: () => void
                     <Text style={[font.body, { color: t.text, fontWeight: f.likely ? '600' : '400' }]}>{f.name}</Text>
                     <Text style={[font.caption, { color: t.textTertiary }]}>{f.likely ? 'Looks like a smart ring' : 'Other device'} · signal {f.rssi}</Text>
                   </View>
-                  {busy === f.id ? <ActivityIndicator /> : <Text style={[font.subhead, { color: t.tint, fontWeight: '600' }]}>Connect</Text>}
+                  <Text style={[font.subhead, { color: f.likely ? t.tint : t.textTertiary, fontWeight: '600' }]}>Connect</Text>
                 </Pressable>
               </Animated.View>
             ))}
             {scanning && !found.length ? <ActivityIndicator style={{ marginTop: 16 }} /> : null}
+            {r.demo ? <Button title="Turn Off Demo Ring" kind="plain" onPress={() => action('demo', disableDemo)} style={{ marginTop: 10 }} /> : demoLink}
           </>
         )}
-        {error || r.error ? <Text style={[font.footnote, { color: t.danger, marginTop: 12 }]}>{error || r.error}</Text> : null}
+        {!r.pairing && (error || r.error) ? <Text style={[font.footnote, { color: t.danger, marginTop: 12 }]}>{error || r.error}</Text> : null}
       </ScrollView>
     </Sheet>
   );

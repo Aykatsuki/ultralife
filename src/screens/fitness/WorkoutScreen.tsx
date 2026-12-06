@@ -46,7 +46,7 @@ export default function WorkoutScreen({ navigation }: NativeStackScreenProps<Roo
   const hrValues = series.filter((v) => v > 0);
   const avgHr = hrValues.length ? Math.round(hrValues.reduce((a, b) => a + b, 0) / hrValues.length) : undefined;
   const kcal = workoutKcal(type, seconds / 60, profile?.body, avgHr);
-  const canStream = ringSupported && !!ring.device;
+  const canStream = (ringSupported || !!ring.demo) && !!ring.device;
 
   // pulsing heart
   const beat = useSharedValue(1);

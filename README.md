@@ -128,6 +128,10 @@ Dashboard widgets: **Activity**, **Heart Rate**, **Stress** and **Sleep** (hold 
 2. Fitness tab → **Add ring** (top right) → **Scan for Rings** → tap your ring (usually named `R02_xxxx`).
 3. UltraLife sets the ring’s clock, turns on all-day heart-rate/SpO₂/HRV/stress recording and syncs the last 7 days. After that it syncs automatically whenever you open the app (at most every 10 minutes), or tap **Sync Now**.
 
+**Pairing experience** – after you tap your ring, an AirPods-style card animates through *Connecting → Paired → Setting up → Syncing → Ready to go*, with a progress ring, a setup checklist and haptics. When it's ready you get a **"Ring connected"** notification (or an in-app banner where notifications aren't available, e.g. Expo Go).
+
+**Demo ring (no hardware needed)** – Fitness tab → **Add ring** → **Try the demo ring** (or "No ring yet? Try the demo ring" under the scan button). It simulates a Colmi R03 called `R03_D3M0` that speaks the real ring protocol: pairing, 7 days of steps/heart rate/HRV/stress/sleep, live steps, on-demand readings and live workouts all run through exactly the same code as a real ring. Works in Expo Go. Turn it off from the ring sheet.
+
 **Where it works**
 - **Android APK** – everything. Rebuild the APK after this update (`eas build -p android --profile preview`).
 - **Expo Go (Android or iPhone)** – the Fitness tab, workouts, weight and goals work; connecting the ring needs the installed app, because Bluetooth is native code Expo Go doesn’t include.
@@ -151,7 +155,7 @@ src/lib/
   notifications.ts         local notifications (prayers, task deadlines)
   dashboard.ts             widget catalogue + grid packing
   fitness.ts               fitness goals, workouts, step/HR/sleep summaries
-  ring/                    smart ring Bluetooth: protocol, connection, sync, live readings
+  ring/                    smart ring Bluetooth: protocol, connection, sync, live readings, demo ring
 src/components/            Ring, Compass, WidgetGrid + widgets, RichEditor, DateBar, TimeField, UI kit (sheets, segmented, large titles)
 src/screens/               Dashboard, fitness/ (Fitness, live Workout), To-Do, Diary, Prayer, food/*, auth/*, Settings/Admin
 firestore.rules            security rules (users see only their own data; admin can read all)
