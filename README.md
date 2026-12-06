@@ -133,7 +133,7 @@ Dashboard widgets: **Activity**, **Heart Rate**, **Stress** and **Sleep** (hold 
 - **Expo Go (Android or iPhone)** – the Fitness tab, workouts, weight and goals work; connecting the ring needs the installed app, because Bluetooth is native code Expo Go doesn’t include.
 - **iPhone** – connecting the ring needs a native iOS build, which requires the Apple Developer Program (£79/year).
 
-Ring data is stored per day in `users/{uid}/fitness/{YYYY-MM-DD}` and syncs across your phones with your account. The Bluetooth protocol is based on the open-source Gadgetbridge and colmi_r02_client projects (`src/lib/ring/protocol.ts`).
+Ring data is stored per day in `users/{uid}/fitness/{YYYY-MM-DD}` and syncs across your phones with your account. The Bluetooth protocol (`src/lib/ring/protocol.ts`) is an independent implementation of the ring's command format, as documented by the Gadgetbridge and colmi_r02_client projects.
 
 ---
 

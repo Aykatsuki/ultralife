@@ -2,7 +2,8 @@
  * Colmi R02 / R03 / R06 / R09 / R10 smart ring protocol (and the many rings sold
  * under other names that use the same firmware, e.g. "QRing" app rings).
  *
- * Based on the open-source Gadgetbridge app and the colmi_r02_client project.
+ * Independent TypeScript implementation. The ring's command format is publicly documented
+ * by the Gadgetbridge and colmi_r02_client projects; no code from them is included here.
  * Commands are 16-byte packets: [command, ...14 bytes of data, checksum].
  * Larger "big data" (sleep, SpO2 history) uses a second service with variable-length packets.
  *
