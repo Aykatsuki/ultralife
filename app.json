@@ -1,0 +1,69 @@
+{
+  "expo": {
+    "name": "UltraLife",
+    "slug": "ultralife",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "scheme": "ultralife",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F2F2F7"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.ultralife.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "UltraLife uses your location to calculate local prayer times and the Qibla direction.",
+        "NSCameraUsageDescription": "UltraLife uses the camera to scan food barcodes.",
+        "NSMotionUsageDescription": "UltraLife uses motion sensors to keep the Qibla compass smooth."
+      }
+    },
+    "android": {
+      "package": "com.ultralife.app",
+      "edgeToEdgeEnabled": true,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#000000"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "CAMERA",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "UltraLife uses your location to calculate local prayer times and the Qibla direction."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "UltraLife uses the camera to scan food barcodes."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#5E5CE6"
+        }
+      ],
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "UltraLife uses motion sensors to keep the Qibla compass smooth."
+        }
+      ]
+    ],
+    "icon": "./assets/icon.png"
+  }
+}

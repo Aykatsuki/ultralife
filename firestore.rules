@@ -1,0 +1,33 @@
+rules_version = '2';
+
+// Paste these into Firebase console → Firestore Database → Rules → Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'aymanpasha18@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // User profile document
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create, update: if isOwner(uid)
+        // a user may never grant themselves the admin role
+        && (!('role' in request.resource.data) || request.resource.data.role == 'user'
+            || (request.resource.data.role == 'admin' && isAdmin()));
+      allow delete: if isAdmin();
+
+      // All of a user's data: todos, diary, food, weights
+      match /{collection}/{docId} {
+        allow read, write: if isOwner(uid);
+        allow read: if isAdmin();
+      }
+    }
+  }
+}
