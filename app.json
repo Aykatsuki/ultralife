@@ -17,7 +17,6 @@
       "bundleIdentifier": "com.ultralife.app",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "UltraLife uses your location to calculate local prayer times and the Qibla direction.",
-        "NSCameraUsageDescription": "UltraLife uses the camera to scan food barcodes.",
         "NSMotionUsageDescription": "UltraLife uses motion sensors to keep the Qibla compass smooth."
       }
     },
@@ -32,10 +31,12 @@
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
-        "CAMERA",
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.VIBRATE"
+      ],
+      "blockedPermissions": [
+        "android.permission.CAMERA"
       ]
     },
     "plugins": [
@@ -43,12 +44,6 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "UltraLife uses your location to calculate local prayer times and the Qibla direction."
-        }
-      ],
-      [
-        "expo-camera",
-        {
-          "cameraPermission": "UltraLife uses the camera to scan food barcodes."
         }
       ],
       [

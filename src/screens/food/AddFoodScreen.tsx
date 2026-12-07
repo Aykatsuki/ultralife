@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Empty, haptic, Segmented, Tap } from '../../components/ui';
+import { Empty, haptic, Segmented } from '../../components/ui';
 import { useLibrary } from '../../lib/food';
 import { r0, searchBuiltin, searchOnline, BUILTIN_FOODS } from '../../lib/foods';
 import type { FoodItem } from '../../lib/types';
@@ -81,9 +81,6 @@ export default function AddFoodScreen({ navigation, route }: NativeStackScreenPr
               </Pressable>
             ) : null}
           </View>
-          <Tap onPress={() => navigation.navigate('Scanner', { meal, date })} scaleTo={0.88} style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: t.card, alignItems: 'center', justifyContent: 'center', marginLeft: 8 }}>
-            <Ionicons name="barcode-outline" size={24} color={t.tint} />
-          </Tap>
         </View>
         <Segmented<Tab>
           style={{ marginTop: 12 }}
@@ -119,7 +116,7 @@ export default function AddFoodScreen({ navigation, route }: NativeStackScreenPr
           loading ? null : (
             <Empty
               title={tab === 'recent' ? 'No recent foods' : tab === 'custom' ? 'No custom foods yet' : 'No results'}
-              message={tab === 'search' ? 'Try another name, or scan the barcode.' : undefined}
+              message={tab === 'search' ? 'Try another name, or add it as a custom food.' : undefined}
             />
           )
         }

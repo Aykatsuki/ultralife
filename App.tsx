@@ -28,7 +28,6 @@ import PrayerScreen from './src/screens/PrayerScreen';
 import FoodScreen from './src/screens/food/FoodScreen';
 import AddFoodScreen from './src/screens/food/AddFoodScreen';
 import FoodDetailScreen from './src/screens/food/FoodDetailScreen';
-import ScannerScreen from './src/screens/food/ScannerScreen';
 import CustomFoodScreen from './src/screens/food/CustomFoodScreen';
 import GoalsScreen from './src/screens/food/GoalsScreen';
 import HistoryScreen from './src/screens/food/HistoryScreen';
@@ -204,7 +203,6 @@ function Navigation() {
             <Root.Screen name="Tabs" component={MainTabs} options={{ headerShown: false }} />
             <Root.Screen name="AddFood" component={AddFoodScreen} options={{ title: 'Add Food', presentation: 'modal', animation: Platform.OS === 'android' ? 'slide_from_bottom' : 'default' }} />
             <Root.Screen name="FoodDetail" component={FoodDetailScreen} options={{ title: 'Food' }} />
-            <Root.Screen name="Scanner" component={ScannerScreen} options={{ title: 'Scan Barcode', headerTransparent: true, headerTintColor: '#fff', headerTitleStyle: { color: '#fff' } }} />
             <Root.Screen name="CustomFood" component={CustomFoodScreen} options={{ title: 'New Food' }} />
             <Root.Screen name="Goals" component={GoalsScreen} options={{ title: 'Goals & Profile' }} />
             <Root.Screen name="FoodHistory" component={HistoryScreen} options={{ title: 'History' }} />

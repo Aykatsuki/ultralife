@@ -94,7 +94,7 @@ Widgets: Next Prayer, Qibla (live), To‑Do (tick tasks off from the widget), To
 
 **Prayer** – Fajr, Sunrise, Zuhr, Asr, Maghrib, Isha for your location (works offline), Madhab + method, countdown, any date. **Bell per prayer** to turn its notification on/off. Fluid **Qibla compass** (60 fps, motion sensor + true‑north heading) that glows green inside the Qibla window.
 
-**Food** – MyFitnessPal‑style log with meal/macro/water rings (red when over), Open Food Facts search + barcode scanner, custom foods, goals and history.
+**Food** – MyFitnessPal‑style log with meal/macro/water rings (red when over), Open Food Facts search, custom foods, goals and history.
 
 **Notifications** (Settings → Notifications) – prayer times (optionally 10/15/30 min before), to‑do deadlines, and a test button. They're scheduled on the phone, so they arrive even when the app is closed; prayer alerts are scheduled 7 days ahead and refreshed each time you open the app. Tapping one opens the right screen; to‑do alerts have a **Mark as done** button.
 

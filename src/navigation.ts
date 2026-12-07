@@ -4,7 +4,6 @@ export type RootStack = {
   Tabs: undefined;
   AddFood: { meal: Meal; date: string };
   FoodDetail: { food: FoodItem; meal: Meal; date: string; entry?: FoodEntry };
-  Scanner: { meal: Meal; date: string };
   CustomFood: { meal: Meal; date: string };
   Goals: undefined;
   FoodHistory: undefined;

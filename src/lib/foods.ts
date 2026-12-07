@@ -163,14 +163,6 @@ export async function searchOnline(q: string, signal?: AbortSignal): Promise<Foo
   return (json.products || []).map(fromOFF).filter(Boolean) as FoodItem[];
 }
 
-export async function lookupBarcode(code: string): Promise<FoodItem | null> {
-  const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${OFF_FIELDS}`, { headers });
-  if (!res.ok) return null;
-  const json = await res.json();
-  if (json.status !== 1 || !json.product) return null;
-  return fromOFF({ ...json.product, code });
-}
-
 /* ---------- maths ---------- */
 
 export function scale(per100: Nutrients, grams: number): Nutrients {
