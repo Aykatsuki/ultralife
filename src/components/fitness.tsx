@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { Line, Path } from 'react-native-svg';
 import Ring from './Ring';
 import type { SleepStageType } from '../lib/ring/protocol';
@@ -157,13 +157,19 @@ export function Stat({ label, value, unit, color }: { label: string; value: stri
 export function LiquidBar({ value, goal, color, height = 22, track }: { value: number; goal: number; color: string; height?: number; track?: string }) {
   const ratio = goal > 0 ? Math.max(0, Math.min(1, value / goal)) : 0;
   const level = useSharedValue(0);
-  const slosh = useSharedValue(0);
+  const slosh = useSharedValue(0.5);
+  const sloshedAt = useRef(-1);
   useEffect(() => {
     level.value = withSpring(ratio, { damping: 11, stiffness: 80, mass: 1 });
-  }, [ratio, level]);
-  useEffect(() => {
-    slosh.value = withRepeat(withTiming(1, { duration: 800, easing: Easing.inOut(Easing.sin) }), -1, true);
-  }, [slosh]);
+    if (Math.abs(ratio - sloshedAt.current) < 0.02) return; // live step ticks just glide the level
+    sloshedAt.current = ratio;
+    // slosh a few times as the level changes, then settle — an endless loop would re-lay out the bar every frame
+    slosh.value = 0.5;
+    slosh.value = withSequence(
+      withRepeat(withTiming(1, { duration: 700, easing: Easing.inOut(Easing.sin) }), 4, true),
+      withTiming(0.5, { duration: 500, easing: Easing.out(Easing.quad) }),
+    );
+  }, [ratio, level, slosh]);
   const fillStyle = useAnimatedStyle(() => {
     const k = (slosh.value - 0.5) * 2; // -1 … 1
     return {

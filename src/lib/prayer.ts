@@ -31,10 +31,19 @@ function params(method: CalcMethodId, madhab: Madhab, coords: Coordinates) {
   return p;
 }
 
+// The countdowns tick every second; the times only change once a day, so remember them.
+const timesCache = new Map<string, DayTimes>();
+
 export function timesFor(date: Date, c: Coords, method: CalcMethodId, madhab: Madhab): DayTimes {
+  const k = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}|${c.latitude.toFixed(4)}|${c.longitude.toFixed(4)}|${method}|${madhab}`;
+  const hit = timesCache.get(k);
+  if (hit) return hit;
   const coords = new Coordinates(c.latitude, c.longitude);
   const pt = new PrayerTimes(coords, date, params(method, madhab, coords));
-  return { Fajr: pt.fajr, Sunrise: pt.sunrise, Zuhr: pt.dhuhr, Asr: pt.asr, Maghrib: pt.maghrib, Isha: pt.isha };
+  const out = { Fajr: pt.fajr, Sunrise: pt.sunrise, Zuhr: pt.dhuhr, Asr: pt.asr, Maghrib: pt.maghrib, Isha: pt.isha };
+  if (timesCache.size > 200) timesCache.clear();
+  timesCache.set(k, out);
+  return out;
 }
 
 /** The next of the five daily prayers after `now` (rolls into tomorrow after Isha). */
@@ -140,15 +149,19 @@ export function useLocation() {
 }
 
 /** Re-render every `ms` (and when the app returns to the foreground). */
-export function useNow(ms = 30000) {
+export function useNow(ms = 30000, active = true) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), ms);
+    if (!active) return;
+    setNow(new Date());
+    const id = setInterval(() => {
+      if (AppState.currentState === 'active') setNow(new Date());
+    }, ms);
     const s = AppState.addEventListener('change', (st) => st === 'active' && setNow(new Date()));
     return () => {
       clearInterval(id);
       s.remove();
     };
-  }, [ms]);
+  }, [ms, active]);
   return now;
 }

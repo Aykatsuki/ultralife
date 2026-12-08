@@ -1,5 +1,5 @@
 export type WidgetSize = 'small' | 'strip' | 'wide' | 'large';
-export type WidgetType = 'today' | 'todo' | 'average' | 'calories' | 'macros' | 'meals' | 'water' | 'prayer' | 'qibla' | 'diary' | 'activity' | 'heart' | 'sleep' | 'stress';
+export type WidgetType = 'today' | 'todo' | 'average' | 'calories' | 'macros' | 'meals' | 'water' | 'prayer' | 'qibla' | 'diary' | 'activity' | 'heart' | 'sleep' | 'stress' | 'steps' | 'rings' | 'workout' | 'week';
 export type WidgetItem = { id: string; type: WidgetType; size: WidgetSize };
 export type Slot = { x: number; y: number; w: number; h: number };
 
@@ -24,7 +24,11 @@ export const WIDGET_INFO: Record<
   meals: { name: 'Meals', description: 'Breakfast, lunch, dinner and snacks at a glance.', icon: 'restaurant', color: '#14965C', sizes: ['strip', 'wide'], tab: 'Food' },
   water: { name: 'Water', description: 'Water today with a quick add button.', icon: 'water', color: '#0A84C2', sizes: ['small', 'strip'], tab: 'Food' },
   diary: { name: 'Today’s Thoughts', description: 'Write a quick thought straight into today’s diary.', icon: 'book', color: '#C2410C', sizes: ['strip', 'wide'], tab: 'Diary' },
-  activity: { name: 'Activity', description: 'Move, exercise and step rings from your smart ring.', icon: 'fitness', color: '#E8682A', sizes: ['small', 'wide'], tab: 'Fitness', bubble: '#38B6FF' },
+  steps: { name: 'Steps', description: 'Live step count from your phone or Flow 1, distance and calories. Large shows steps by hour.', icon: 'footsteps', color: '#38B6FF', sizes: ['small', 'wide', 'large'], tab: 'Fitness', bubble: '#38B6FF' },
+  rings: { name: 'Activity Rings', description: 'Move, exercise and step goals as three rings.', icon: 'aperture', color: '#FF8A3D', sizes: ['small', 'wide'], tab: 'Fitness' },
+  workout: { name: 'Workout', description: 'Start a workout in one tap and see this week’s sessions.', icon: 'barbell', color: '#FF9F0A', sizes: ['strip', 'wide'], tab: 'Fitness' },
+  week: { name: 'Step Week', description: 'The last 7 days of steps against your goal, with your streak.', icon: 'stats-chart', color: '#38B6FF', sizes: ['wide'], tab: 'Fitness' },
+  activity: { name: 'Activity', description: 'Move, exercise and step bars.', icon: 'fitness', color: '#E8682A', sizes: ['small', 'wide'], tab: 'Fitness', bubble: '#38B6FF' },
   heart: { name: 'Heart Rate', description: 'Resting and latest heart rate, with today’s graph when wide.', icon: 'heart', color: '#E8682A', sizes: ['small', 'wide'], tab: 'Fitness' },
   stress: { name: 'Stress', description: 'Your latest stress level and today’s pattern from the ring.', icon: 'leaf', color: '#0A84C2', sizes: ['small', 'wide'], tab: 'Fitness' },
   sleep: { name: 'Sleep', description: 'Last night’s sleep, score and stages.', icon: 'bed', color: '#6C4CF5', sizes: ['small', 'wide'], tab: 'Fitness' },
@@ -32,17 +36,33 @@ export const WIDGET_INFO: Record<
 };
 
 export const DEFAULT_LAYOUT: WidgetItem[] = [
-  { id: 'prayer', type: 'prayer', size: 'strip' },
+  { id: 'steps', type: 'steps', size: 'wide' },
+  { id: 'rings', type: 'rings', size: 'small' },
   { id: 'heart', type: 'heart', size: 'small' },
-  { id: 'activity', type: 'activity', size: 'small' },
   { id: 'sleep', type: 'sleep', size: 'small' },
+  { id: 'workout', type: 'workout', size: 'strip' },
+  { id: 'prayer', type: 'prayer', size: 'strip' },
   { id: 'todo', type: 'todo', size: 'wide' },
+  { id: 'week', type: 'week', size: 'wide' },
   { id: 'calories', type: 'calories', size: 'wide' },
   { id: 'qibla', type: 'qibla', size: 'small' },
   { id: 'water', type: 'water', size: 'small' },
   { id: 'stress', type: 'stress', size: 'small' },
   { id: 'diary', type: 'diary', size: 'strip' },
 ];
+
+/** Version 3 made the dashboard fitness-first. Older saved layouts get the new fitness widgets added once. */
+export const LAYOUT_VERSION = 3;
+export function migrateLayout(items: WidgetItem[], version = 2): WidgetItem[] {
+  if (version >= LAYOUT_VERSION) return items;
+  const has = new Set(items.map((i) => i.type));
+  const top: WidgetItem[] = [];
+  if (!has.has('steps')) top.push({ id: 'steps', type: 'steps', size: 'wide' });
+  if (!has.has('workout')) top.push({ id: 'workout', type: 'workout', size: 'strip' });
+  const out = [...top, ...items];
+  if (!has.has('week')) out.push({ id: 'week', type: 'week', size: 'wide' });
+  return out;
+}
 
 export function sanitize(items?: WidgetItem[] | null): WidgetItem[] {
   if (!Array.isArray(items)) return DEFAULT_LAYOUT;

@@ -36,7 +36,7 @@ export default function PrayerScreen() {
   const focused = useIsFocused();
   const { profile, updateProfile } = useAuth();
   const { coords, status, refresh } = useLocation();
-  const now = useNow(1000);
+  const now = useNow(1000, focused);
   const [date, setDate] = useState(todayKey());
   const [methodOpen, setMethodOpen] = useState(false);
 

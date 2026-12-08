@@ -11,6 +11,7 @@ import { newId } from '../lib/data';
 import { relativeLabel, todayKey } from '../lib/dates';
 import { dueDate } from '../lib/notifications';
 import { useNow } from '../lib/prayer';
+import { useIsFocused } from '@react-navigation/native';
 import { completion, useTodoDay, useTodoStats } from '../lib/todo';
 import type { Task } from '../lib/types';
 import { font, ringColors, springs, useTheme, fonts } from '../theme';
@@ -33,7 +34,7 @@ export default function TodoScreen() {
   const [date, setDate] = useState(todayKey());
   const { data, update } = useTodoDay(date, rollover);
   const stats = useTodoStats();
-  const now = useNow(30000);
+  const now = useNow(30000, useIsFocused());
   const [text, setText] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
 

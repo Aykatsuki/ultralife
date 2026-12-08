@@ -9,7 +9,7 @@ import { haptic, Screen, Sheet, Tap } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { useDoc } from '../lib/data';
 import { greeting, longLabel, todayKey } from '../lib/dates';
-import { DEFAULT_LAYOUT, sanitize, WidgetItem, WidgetSize, WidgetType, WIDGET_INFO } from '../lib/dashboard';
+import { DEFAULT_LAYOUT, LAYOUT_VERSION, migrateLayout, sanitize, Slot, WidgetItem, WidgetSize, WidgetType, WIDGET_INFO } from '../lib/dashboard';
 import { useNow } from '../lib/prayer';
 import { font, useTheme, fonts } from '../theme';
 
@@ -21,15 +21,19 @@ export default function DashboardScreen() {
   const focused = useIsFocused();
   const { width } = useWindowDimensions();
   const { profile } = useAuth();
-  const now = useNow(60000);
-  const stored = useDoc<{ items: WidgetItem[] }>('settings', 'dashboard-v2', () => ({ items: DEFAULT_LAYOUT }));
+  const now = useNow(60000, focused);
+  const stored = useDoc<{ items: WidgetItem[]; v?: number }>('settings', 'dashboard-v2', () => ({ items: DEFAULT_LAYOUT, v: LAYOUT_VERSION }));
   const [items, setItems] = useState<WidgetItem[] | null>(null);
   const [edit, setEdit] = useState(false);
   const [gallery, setGallery] = useState(false);
 
   useEffect(() => {
-    if (stored.data && !items) setItems(sanitize(stored.data.items));
-  }, [stored.data, items]);
+    if (!stored.data || items) return;
+    const v = stored.data.v ?? 2;
+    const next = sanitize(migrateLayout(sanitize(stored.data.items), v));
+    setItems(next);
+    if (v < LAYOUT_VERSION) stored.update(() => ({ items: next, v: LAYOUT_VERSION }));
+  }, [stored.data, items]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -39,7 +43,7 @@ export default function DashboardScreen() {
   const updateRef = useRef(stored.update);
   updateRef.current = stored.update;
   const save = useCallback(() => {
-    if (itemsRef.current) updateRef.current(() => ({ items: itemsRef.current! }));
+    if (itemsRef.current) updateRef.current(() => ({ items: itemsRef.current!, v: LAYOUT_VERSION }));
   }, []);
 
   const finish = useCallback(() => {
@@ -62,6 +66,15 @@ export default function DashboardScreen() {
     setItems((cur) => [...(cur ?? []), { id: type, type, size }]);
     setGallery(false);
   };
+
+  // Stable so the grid only re-renders widgets whose size or position changed.
+  const renderWidget = useCallback(
+    (item: WidgetItem, slot: Slot) => {
+      const W = WIDGETS[item.type];
+      return <W size={item.size} w={slot.w} h={slot.h} active={focused} />;
+    },
+    [focused],
+  );
 
   const firstName = (profile?.name || '').split(' ')[0];
   const present = new Set((items ?? []).map((i) => i.type));
@@ -97,10 +110,8 @@ export default function DashboardScreen() {
           onEnterEdit={() => setEdit(true)}
           onChange={setItems}
           onOpen={open}
-          renderWidget={(item, slot) => {
-            const W = WIDGETS[item.type];
-            return <W size={item.size} w={slot.w} h={slot.h} active={focused} />;
-          }}
+          paused={!focused}
+          renderWidget={renderWidget}
         />
       ) : null}
 

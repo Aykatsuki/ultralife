@@ -3,6 +3,7 @@ import { Alert, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useKeepAwake } from 'expo-keep-awake';
+import { Pedometer } from 'expo-sensors';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fitColors, LineChart } from '../../components/fitness';
@@ -12,6 +13,8 @@ import { newId } from '../../lib/data';
 import { todayKey } from '../../lib/dates';
 import { patchFitness, workoutKcal, WORKOUTS, WorkoutType } from '../../lib/fitness';
 import { ringSupported, streamHeartRate, useRing } from '../../lib/ring/ring';
+import { useHealth } from '../../lib/health';
+import { stepsToMetres } from '../../lib/health/stepMath';
 import type { RootStack } from '../../navigation';
 import { font, fonts } from '../../theme';
 import { WorkoutTypePicker } from './FitnessScreen';
@@ -40,6 +43,14 @@ export default function WorkoutScreen({ navigation }: NativeStackScreenProps<Roo
   const startedAt = useRef(0);
   const stopStream = useRef<null | (() => void)>(null);
   const lastSample = useRef(0);
+  const health = useHealth();
+  const [steps, setSteps] = useState(0);
+  const stepsBefore = useRef(0); // steps from earlier running stretches (before a pause)
+  const elapsedBefore = useRef(0); // ms from earlier running stretches
+  const runStart = useRef(0);
+  const onFoot = ['walk', 'run', 'hiit', 'football', 'other'].includes(type);
+  const metres = stepsToMetres(steps, profile?.body.heightCm) * (type === 'run' ? 1.25 : 1);
+  const pace = metres > 50 && seconds > 0 ? (seconds / 60) / (metres / 1000) : 0; // min per km
 
   const maxHr = 220 - (profile?.body.age ?? 30);
   const zone = hr ? [...ZONES].reverse().find((z) => hr >= z.from * maxHr) : undefined;
@@ -58,11 +69,28 @@ export default function WorkoutScreen({ navigation }: NativeStackScreenProps<Roo
   }, [hr, phase, beat]);
   const heartStyle = useAnimatedStyle(() => ({ transform: [{ scale: beat.value }] }));
 
+  // Wall-clock timer, so the time stays right even if the phone sleeps or the app is in the background.
   useEffect(() => {
     if (phase !== 'running') return;
-    const id = setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => clearInterval(id);
-  }, [phase]);
+    runStart.current = Date.now();
+    const tick = () => setSeconds(Math.floor((elapsedBefore.current + Date.now() - runStart.current) / 1000));
+    const id = setInterval(tick, 500);
+    let sub: { remove(): void } | null = null;
+    if (health.phone === 'counting') {
+      try {
+        sub = Pedometer.watchStepCount((r) => setSteps(stepsBefore.current + r.steps));
+      } catch {}
+    }
+    return () => {
+      clearInterval(id);
+      elapsedBefore.current += Date.now() - runStart.current;
+      sub?.remove();
+      setSteps((v) => {
+        stepsBefore.current = v;
+        return v;
+      });
+    };
+  }, [phase, health.phone]);
 
   useEffect(() => () => stopStream.current?.(), []);
 
@@ -111,6 +139,8 @@ export default function WorkoutScreen({ navigation }: NativeStackScreenProps<Roo
           avgHr,
           maxHr: hrValues.length ? Math.max(...hrValues) : undefined,
           hr: series.length ? series : undefined,
+          steps: steps || undefined,
+          distanceM: steps && onFoot ? Math.round(metres) : undefined,
           source: 'live',
         },
       ],
@@ -168,6 +198,24 @@ export default function WorkoutScreen({ navigation }: NativeStackScreenProps<Roo
             </View>
           </View>
         </View>
+        {onFoot && health.phone === 'counting' ? (
+          <View style={{ flexDirection: 'row', marginTop: 18 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={[font.footnote, { color: '#8E8E93' }]}>STEPS</Text>
+              <Text style={{ color: fitColors.steps, fontSize: 32, fontFamily: fonts.displaySemi, fontVariant: ['tabular-nums'] }}>{steps.toLocaleString('en-GB')}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[font.footnote, { color: '#8E8E93' }]}>{type === 'walk' || type === 'run' ? 'PACE' : 'DISTANCE'}</Text>
+              <Text style={{ color: '#fff', fontSize: 32, fontFamily: fonts.displaySemi, fontVariant: ['tabular-nums'] }}>
+                {type === 'walk' || type === 'run'
+                  ? pace && pace < 60
+                    ? `${Math.floor(pace)}:${String(Math.round((pace % 1) * 60) % 60).padStart(2, '0')}/km`
+                    : '--'
+                  : `${(metres / 1000).toFixed(2)} km`}
+              </Text>
+            </View>
+          </View>
+        ) : null}
         {zone ? (
           <View style={{ flexDirection: 'row', marginTop: 16, gap: 4 }}>
             {ZONES.map((z) => (

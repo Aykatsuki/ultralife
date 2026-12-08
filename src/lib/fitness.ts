@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { getDocData, setDocData, useCollection, useDoc } from './data';
 import type { Profile } from './types';
 import type { SleepNight, SleepStageType, StepSlot } from './ring/protocol';
@@ -43,6 +44,8 @@ export type Workout = {
   avgHr?: number;
   maxHr?: number;
   hr?: number[]; // one reading every ~10 s during a live workout (trimmed)
+  steps?: number; // counted by the phone during a live workout
+  distanceM?: number;
   notes?: string;
   source: 'manual' | 'live';
 };
@@ -80,9 +83,77 @@ export type FitnessDay = {
   spot?: { hr?: Spot; spo2?: Spot; hrv?: Spot; stress?: Spot };
   workouts?: Workout[];
   syncedAt?: number;
+  /** Steps counted by the phone itself (hardware step counter / Core Motion). */
+  phone?: PhoneActivity;
+  /** Data read from Android Health Connect (other apps and wearables). */
+  ext?: HealthExtra;
 };
 
+export type PhoneActivity = { steps: number; hourly: number[]; distanceM: number; kcal: number; activeMin: number; from?: number; at: number };
+
+export type HealthExtra = {
+  at: number;
+  steps?: number;
+  hourly?: number[];
+  distanceM?: number;
+  kcal?: number;
+  hr?: number[];
+  lastHr?: Spot;
+  restingHr?: number;
+  spo2?: Spot;
+  hrv?: Spot;
+  hrvAvg?: number;
+  sleep?: SleepSummary;
+};
+
+export type ActivitySource = 'ring' | 'phone' | 'health';
+
 export const emptyFitness = (date: string): FitnessDay => ({ date });
+
+/**
+ * One view of a day from every source: the Flow 1 ring, the phone's own step counter and
+ * Health Connect. Steps take the larger count hour by hour (so carrying the phone and wearing
+ * the ring never double counts); heart, sleep and blood oxygen prefer the ring and fall back
+ * to Health Connect.
+ */
+export function withSources(day: FitnessDay | null | undefined): (FitnessDay & { source?: ActivitySource }) | null | undefined {
+  if (!day || (!day.phone && !day.ext)) return day;
+  const ring = { steps: day.steps ?? 0, hourly: day.hourly, distanceM: day.distanceM, kcal: day.kcal, activeMin: day.activeMin };
+  const cands: [ActivitySource, { steps: number; hourly?: number[]; distanceM?: number; kcal?: number; activeMin?: number }][] = [['ring', ring]];
+  if (day.phone) cands.push(['phone', day.phone]);
+  if (day.ext?.steps != null) cands.push(['health', { steps: day.ext.steps, hourly: day.ext.hourly, distanceM: day.ext.distanceM, kcal: day.ext.kcal }]);
+  const hourly = new Array(24).fill(0);
+  let anyHourly = false;
+  for (const [, c] of cands)
+    if (c.hourly?.length === 24) {
+      anyHourly = true;
+      for (let i = 0; i < 24; i++) hourly[i] = Math.max(hourly[i], c.hourly[i] || 0);
+    }
+  const [source, best] = cands.reduce((a, b) => (b[1].steps > a[1].steps ? b : a));
+  const steps = Math.max(best.steps, anyHourly ? hourly.reduce((a, v) => a + v, 0) : 0);
+  const scale = best.steps ? steps / best.steps : 1;
+  const x = day.ext;
+  return {
+    ...day,
+    steps,
+    hourly: anyHourly ? hourly : day.hourly,
+    distanceM: Math.round((best.distanceM ?? day.phone?.distanceM ?? 0) * scale) || day.distanceM,
+    kcal: Math.round((best.kcal ?? day.phone?.kcal ?? 0) * scale) || day.kcal,
+    activeMin: Math.max(day.activeMin ?? 0, day.phone?.activeMin ?? 0),
+    source: steps ? source : undefined,
+    hr: day.hr?.some((v) => v > 0) ? day.hr : x?.hr ?? day.hr,
+    ...(day.hr?.some((v) => v > 0) || !x?.hr ? {} : summariseHr(x.hr)),
+    restingHr: day.restingHr ?? x?.restingHr ?? (x?.hr ? summariseHr(x.hr).restingHr : undefined),
+    hrvAvg: day.hrvAvg ?? x?.hrvAvg,
+    sleep: day.sleep ?? x?.sleep,
+    spot: {
+      ...day.spot,
+      hr: day.spot?.hr ?? x?.lastHr,
+      spo2: day.spot?.spo2 ?? x?.spo2,
+      hrv: day.spot?.hrv ?? x?.hrv,
+    },
+  };
+}
 
 /* ------------------------------------------------------------------ maths */
 
@@ -200,5 +271,28 @@ export function patchFitness(date: string, fn: (d: FitnessDay) => FitnessDay) {
   return next;
 }
 
-export const useFitnessDay = (date: string) => useDoc<FitnessDay>('fitness', date, () => emptyFitness(date));
-export const useFitnessAll = () => useCollection<FitnessDay>('fitness');
+/** A day's fitness record with phone, Health Connect and ring data merged (see withSources). */
+export function useFitnessDay(date: string) {
+  const r = useDoc<FitnessDay>('fitness', date, () => emptyFitness(date));
+  const data = useMemo(() => withSources(r.data), [r.data]);
+  return { ...r, data };
+}
+
+export function useFitnessAll() {
+  const r = useCollection<FitnessDay>('fitness');
+  const rows = useMemo(() => r.rows.map((d) => withSources(d) as FitnessDay & { id: string }), [r.rows]);
+  return { ...r, rows };
+}
+
+/** Days in a row (ending today, or yesterday if today isn't done yet) that hit the step goal. */
+export function stepStreak(rows: { id: string; steps?: number }[], goal: number, today: string, addDaysFn: (k: string, n: number) => string, liveToday = 0) {
+  const by = new Map(rows.map((r) => [r.id, r.steps ?? 0]));
+  const hit = (k: string) => Math.max(by.get(k) ?? 0, k === today ? liveToday : 0) >= goal;
+  let k = hit(today) ? today : addDaysFn(today, -1);
+  let n = 0;
+  while (hit(k) && n < 3650) {
+    n++;
+    k = addDaysFn(k, -1);
+  }
+  return n;
+}

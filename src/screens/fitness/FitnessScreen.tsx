@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import DateBar from '../../components/DateBar';
 import Ring from '../../components/Ring';
 import { ActivityRings, Bars, LiquidBar, fitColors, LineChart, StageBar, Stat, stageColors } from '../../components/fitness';
@@ -24,7 +24,9 @@ import {
   WORKOUTS,
   WorkoutType,
   FitnessDay,
+  stepStreak,
 } from '../../lib/fitness';
+import { connectHealth, enablePhoneSteps, openHealthConnect, refreshHealth, useHealth } from '../../lib/health';
 import { clearPairing, disableDemo, enableDemo, FoundRing, findRing, forget, getRing, measure, pair, ringSupported, scan, sync, useRing } from '../../lib/ring/ring';
 import PairingCard from '../../components/PairingCard';
 import { showBanner } from '../../components/Banner';
@@ -51,12 +53,20 @@ export default function FitnessScreen() {
   const [date, setDate] = useState(todayKey());
   const { data } = useFitnessDay(date);
   const all = useFitnessAll().rows;
-  const weights = [...useCollection<WeightEntry>('weights').rows].sort((a, b) => (a.id < b.id ? -1 : 1));
+  const weightRows = useCollection<WeightEntry>('weights').rows;
+  const weights = useMemo(() => [...weightRows].sort((a, b) => (a.id < b.id ? -1 : 1)), [weightRows]);
+  const health = useHealth();
+  // fresh numbers whenever you open Fitness
+  useFocusEffect(useCallback(() => void refreshHealth(true), []));
   const [sheet, setSheet] = useState<null | 'ring' | 'workout' | 'weight' | 'goals'>(null);
   const isToday = date === todayKey();
 
   const totals = dayTotals(data);
-  const steps = isToday ? Math.max(totals.steps, ring.liveSteps ?? 0) : totals.steps;
+  const steps = isToday ? Math.max(totals.steps, ring.liveSteps ?? 0, health.phoneToday) : totals.steps;
+  const streak = useMemo(() => stepStreak(all, goals.steps, todayKey(), addDays, isToday ? steps : 0), [all, goals.steps, isToday, steps]);
+  const distanceKm = totals.distanceKm || (steps * 0.76) / 1000;
+  // days with only ring data aren't re-shaped by withSources, so they carry no source tag
+  const source = ((data as any)?.source ?? (data?.steps ? 'ring' : undefined)) as 'ring' | 'phone' | 'health' | undefined;
   const marked = useMemo(() => new Set(all.filter((d) => d.steps || d.sleep || d.workouts?.length).map((d) => d.id)), [all]);
 
   // Week = last 7 days ending on the selected date
@@ -96,23 +106,46 @@ export default function FitnessScreen() {
       <DateBar date={date} onChange={setDate} marked={marked} />
 
       <Animated.View key={date} entering={FadeIn.duration(220)}>
-        {/* ------------------------------------------------ Activity */}
-        <Card style={{ gap: 12 }}>
-          {[
-            ['Move', totals.activeKcal, goals.activeKcal, fitColors.move, `${totals.activeKcal}/${goals.activeKcal}`],
-            ['Exercise', totals.activeMin, goals.activeMin, fitColors.exercise, `${totals.activeMin}/${goals.activeMin}`],
-            ['Steps', steps, goals.steps, fitColors.steps, `${steps >= 1000 ? (steps / 1000).toFixed(1) + 'k' : steps}/${(goals.steps / 1000).toFixed(goals.steps % 1000 ? 1 : 0)}k`],
-          ].map(([label, v, g, color, txt]) => (
-            <View key={label as string} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Text style={[font.subhead, { width: 70, color: t.text, fontFamily: fonts.bold }]}>{label as string}</Text>
-              <View style={{ flex: 1 }}>
-                <LiquidBar value={v as number} goal={g as number} color={color as string} height={22} />
-              </View>
-              <Text style={[font.num, { width: 74, textAlign: 'right', fontSize: 12, color: t.textSecondary }]}>{txt as string}</Text>
+        {/* ------------------------------------------------ Activity hero */}
+        <Card style={{ paddingVertical: 18 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+            <ActivityRings
+              size={128}
+              values={[
+                { value: totals.activeKcal, goal: goals.activeKcal, color: fitColors.move },
+                { value: totals.activeMin, goal: goals.activeMin, color: fitColors.exercise },
+                { value: steps, goal: goals.steps, color: fitColors.steps },
+              ]}
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={[font.footnote, { color: t.textSecondary, fontFamily: fonts.semibold }]}>{isToday ? 'Steps today' : 'Steps'}</Text>
+              <Text style={{ fontFamily: fonts.display, fontSize: 38, letterSpacing: -1.5, color: t.text, lineHeight: 42 }} numberOfLines={1} adjustsFontSizeToFit>
+                {steps.toLocaleString('en-GB')}
+              </Text>
+              <Text style={[font.footnote, { color: steps >= goals.steps ? t.success : t.textSecondary }]}>
+                {steps >= goals.steps ? 'Step goal hit 🎉' : `${(goals.steps - steps).toLocaleString('en-GB')} to your ${goals.steps.toLocaleString('en-GB')} goal`}
+              </Text>
+              {streak ? (
+                <View style={{ alignSelf: 'flex-start', marginTop: 8, backgroundColor: '#FF9F0A22', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+                  <Text style={[font.footnote, { color: '#C2410C', fontFamily: fonts.bold }]}>🔥 {streak}-day streak</Text>
+                </View>
+              ) : null}
             </View>
-          ))}
-          <Text style={[font.footnote, { color: t.textSecondary }]}>{totals.distanceKm.toFixed(2)} km today</Text>
+          </View>
+          <View style={{ flexDirection: 'row', marginTop: 16 }}>
+            <RingStat label="Move" value={String(totals.activeKcal)} goal={`/${goals.activeKcal} kcal`} color={fitColors.move} />
+            <View style={{ flex: 1 }} />
+            <RingStat label="Exercise" value={String(totals.activeMin)} goal={`/${goals.activeMin} min`} color={fitColors.exercise} />
+            <View style={{ flex: 1 }} />
+            <RingStat label="Distance" value={distanceKm.toFixed(2)} goal=" km" color={fitColors.steps} />
+          </View>
+          <Text style={[font.caption, { color: t.textTertiary, marginTop: 12 }]}>
+            {source === 'ring' ? 'Counted by Flow 1' : source === 'health' ? 'From Health Connect' : source === 'phone' ? 'Counted by your phone' : isToday && health.phone === 'counting' ? 'Counting with your phone' : 'Carry your phone or wear Flow 1 to count steps'}
+            {isToday && health.from && source !== 'ring' ? ` · since ${clock(health.from)} today` : ''}
+          </Text>
         </Card>
+
+        {isToday ? <SourcesCard /> : null}
 
         {data?.hourly?.some((v) => v > 0) ? (
           <Card style={{ marginTop: 12 }}>
@@ -141,7 +174,7 @@ export default function FitnessScreen() {
               </View>
             </View>
           ) : (
-            <Text style={[font.footnote, { color: t.textTertiary, marginTop: 10 }]}>Heart rate from your ring appears here after a sync.</Text>
+            <Text style={[font.footnote, { color: t.textTertiary, marginTop: 10 }]}>Heart rate from Flow 1 or Health Connect appears here.</Text>
           )}
           <View style={{ flexDirection: 'row', marginTop: 14, gap: 10 }}>
             <Stat label="Blood oxygen" value={data?.spot?.spo2 ? `${data.spot.spo2.value}%` : '—'} color={fitColors.spo2} />
@@ -188,7 +221,7 @@ export default function FitnessScreen() {
               </View>
             </>
           ) : (
-            <Empty title="No sleep recorded" message={isToday ? 'Wear your ring to bed, then sync in the morning.' : undefined} />
+            <Empty title="No sleep recorded" message={isToday ? 'Wear Flow 1 to bed (or connect Health Connect), then open the app in the morning.' : undefined} />
           )}
         </Card>
 
@@ -214,6 +247,7 @@ export default function FitnessScreen() {
                     <Text style={[font.body, { color: t.text }]}>{WORKOUTS[w.type].label}</Text>
                     <Text style={[font.footnote, { color: t.textSecondary }]}>
                       {clock(w.start)} · {fmtDuration(w.minutes)}
+                      {w.distanceM ? ` · ${(w.distanceM / 1000).toFixed(2)} km` : ''}
                       {w.avgHr ? ` · avg ${w.avgHr} bpm` : ''}
                       {w.notes ? ` · ${w.notes}` : ''}
                     </Text>
@@ -328,6 +362,88 @@ function RingStat({ label, value, goal, color }: { label: string; value: string;
         <Text style={[font.footnote, { color: t.textSecondary, fontFamily: fonts.medium }]}>{goal}</Text>
       </Text>
     </View>
+  );
+}
+
+/** Where steps and health data come from, with one-tap fixes when something is off. */
+function SourcesCard() {
+  const t = useTheme();
+  const h = useHealth();
+  const [busy, setBusy] = useState(false);
+  const phoneOk = h.phone === 'counting';
+  const hcAvailable = Platform.OS === 'android' && h.hc !== 'unsupported';
+  if (phoneOk && (!hcAvailable || h.hc === 'on')) return null;
+
+  const fixPhone = async () => {
+    haptic('light');
+    const st = await enablePhoneSteps(true);
+    if (st === 'denied') Linking.openSettings().catch(() => {});
+  };
+  const fixHc = async () => {
+    if (h.hc === 'not-installed' || h.hc === 'update-required') {
+      Linking.openURL('market://details?id=com.google.android.apps.healthdata').catch(() => Linking.openURL('https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata'));
+      return;
+    }
+    setBusy(true);
+    try {
+      const n = await connectHealth();
+      if (n) {
+        haptic('success');
+        showBanner({ title: 'Health Connect linked', body: `Reading ${n} kinds of health data.`, icon: 'heart-circle' });
+      }
+    } catch (e: any) {
+      Alert.alert('Health Connect', e?.message ?? 'Could not connect.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const row = (icon: any, color: string, title: string, sub: string, action: string | null, onPress: () => void, done = true) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, gap: 12 }}>
+      <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: color + '22', alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={icon} size={19} color={color} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={[font.headline, { color: t.text }]}>{title}</Text>
+        <Text style={[font.footnote, { color: t.textSecondary }]}>{sub}</Text>
+      </View>
+      {action ? (
+        <Tap onPress={onPress} scaleTo={0.9} style={{ backgroundColor: t.tint, borderRadius: 999, paddingHorizontal: 14, height: 34, justifyContent: 'center' }}>
+          {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={[font.footnote, { color: '#fff', fontFamily: fonts.bold }]}>{action}</Text>}
+        </Tap>
+      ) : (
+        <Ionicons name={done ? 'checkmark-circle' : 'information-circle-outline'} size={22} color={done ? t.success : t.textTertiary} />
+      )}
+    </View>
+  );
+
+  return (
+    <Card style={{ marginTop: 12, paddingVertical: 8 }}>
+      {h.phone === 'unavailable'
+        ? row('footsteps', fitColors.steps, 'Phone step counter', Platform.OS === 'web' ? 'Install the app on your phone to count steps.' : 'This phone has no step sensor — wear Flow 1 instead.', null, () => {}, false)
+        : row(
+            'footsteps',
+            fitColors.steps,
+            'Phone step counter',
+            phoneOk ? 'Counting steps, even when the app is closed.' : h.phone === 'denied' ? 'Allow “Physical activity” in settings to count steps.' : 'Count steps with your phone — no ring needed.',
+            phoneOk ? null : h.phone === 'denied' ? 'Settings' : 'Turn on',
+            fixPhone,
+          )}
+      {hcAvailable
+        ? row(
+            'heart-circle',
+            fitColors.heart,
+            'Health Connect',
+            h.hc === 'on'
+              ? `Reading ${h.hcTypes || 'your'} kinds of data from other apps.`
+              : h.hc === 'not-installed'
+                ? 'Install Health Connect to bring in heart rate and sleep from your watch.'
+                : 'Bring in heart rate, sleep and steps from Samsung Health, Fitbit and more.',
+            h.hc === 'on' ? null : h.hc === 'not-installed' || h.hc === 'update-required' ? 'Get it' : 'Connect',
+            fixHc,
+          )
+        : null}
+    </Card>
   );
 }
 

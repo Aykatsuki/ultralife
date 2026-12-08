@@ -120,12 +120,17 @@ Rebuild the APK afterwards (`eas build -p android --profile preview`) — new na
 
 UltraLife works with budget smart rings that use the Colmi firmware: **Colmi R02, R03, R06, R09, R10** and most rings that pair with the **QRing** app.
 
+**Steps and health without a ring**
+- **Phone step counter** – on Android a small native module reads the phone's hardware step counter about every 15 minutes in the background (Android's WorkManager), so steps are counted all day even with the app closed; on iPhone steps come from Core Motion. Asked for once ("Physical activity" permission).
+- **Health Connect (Android)** – tap **Connect** on the Fitness tab to bring in steps, heart rate, resting heart rate, HRV, blood oxygen and sleep from Samsung Health, Google Fit, Fitbit, Galaxy Watch and others.
+- Sources are combined hour by hour, so wearing Flow 1 and carrying your phone never double counts. Heart rate and sleep prefer the ring, then Health Connect.
+
 **Fitness tab**
-- **Activity rings** – Move (active kcal), Exercise (minutes) and Steps against your goals, steps by hour, distance.
+- **Activity hero** – live step count, Move / Exercise / Steps rings, distance, a step-goal streak and where the steps came from; steps by hour.
 - **Heart** – resting / average / range for the day with a graph (the ring records every 5 minutes), plus on-demand **heart rate, SpO₂ and HRV** readings.
 - **Stress** – the ring checks every 30 minutes (1–100: relaxed, normal, medium, high), shown as today’s pattern, the day average and time spent in each level, plus an on-demand **Stress** reading. It’s estimated from heart-rate variability: no ring can measure cortisol.
 - **Sleep** – last night’s duration, a sleep score, and deep / light / REM / awake stages.
-- **Workouts** – log one afterwards, or tap **Start Workout** for a live timer with heart rate from the ring, heart-rate zones and calories (uses your age, weight and sex from Goals & Profile when set). Hold a workout to delete it.
+- **Workouts** – log one afterwards, or tap **Start Workout** for a live timer (keeps time even if the phone sleeps) with steps and pace from the phone, heart rate from the ring, heart-rate zones and calories (uses your age, weight and sex from Goals & Profile when set). Hold a workout to delete it.
 - **Last 7 days** – weekly workout goal, step chart against your goal, average sleep and resting HR.
 - **Weight** – log weigh-ins and track them against your goal weight.
 - **Edit Fitness Goals** – steps, move calories, exercise minutes, sleep hours, workouts per week.

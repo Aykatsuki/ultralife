@@ -2,7 +2,7 @@
   "expo": {
     "name": "UltraLife",
     "slug": "ultralife",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "scheme": "ultralife",
@@ -17,12 +17,12 @@
       "bundleIdentifier": "com.ultralife.app",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "UltraLife uses your location to calculate local prayer times and the Qibla direction.",
-        "NSMotionUsageDescription": "UltraLife uses motion sensors to keep the Qibla compass smooth."
+        "NSMotionUsageDescription": "UltraLife uses motion data to count your steps and keep the Qibla compass smooth."
       }
     },
     "android": {
       "package": "com.ultralife.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -33,7 +33,17 @@
         "ACCESS_FINE_LOCATION",
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.POST_NOTIFICATIONS",
-        "android.permission.VIBRATE"
+        "android.permission.VIBRATE",
+        "android.permission.ACTIVITY_RECOGNITION",
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_DISTANCE",
+        "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
+        "android.permission.health.READ_HEART_RATE",
+        "android.permission.health.READ_RESTING_HEART_RATE",
+        "android.permission.health.READ_HEART_RATE_VARIABILITY",
+        "android.permission.health.READ_OXYGEN_SATURATION",
+        "android.permission.health.READ_SLEEP",
+        "android.permission.health.READ_EXERCISE"
       ],
       "blockedPermissions": [
         "android.permission.CAMERA"
@@ -56,7 +66,18 @@
       [
         "expo-sensors",
         {
-          "motionPermission": "UltraLife uses motion sensors to keep the Qibla compass smooth."
+          "motionPermission": "UltraLife uses motion data to count your steps and keep the Qibla compass smooth."
+        }
+      ],
+      "react-native-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26,
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36
+          }
         }
       ]
     ],

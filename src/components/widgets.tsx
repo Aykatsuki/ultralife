@@ -16,8 +16,11 @@ import { angleDiff, clockCountdown, FIVE, nextPrayer, qiblaBearing, timesFor, us
 import { useTodoDay, useTodoStats } from '../lib/todo';
 import { DiaryDay, Meal, MEALS, Task } from '../lib/types';
 import { font, fonts, ringColors, useTheme } from '../theme';
-import { fitColors, LineChart, LiquidBar, StageBar } from './fitness';
-import { dayTotals as fitTotals, fitnessGoals, fmtDuration, stressLevel, useFitnessDay } from '../lib/fitness';
+import { useNavigation } from '@react-navigation/native';
+import { ActivityRings, Bars, fitColors, LineChart, LiquidBar, StageBar } from './fitness';
+import { dayTotals as fitTotals, fitnessGoals, fmtDuration, stepStreak, stressLevel, useFitnessAll, useFitnessDay, WORKOUTS } from '../lib/fitness';
+import { addDays } from '../lib/dates';
+import { useLivePhoneSteps } from '../lib/health';
 import { useRing } from '../lib/ring/ring';
 
 /*
@@ -286,11 +289,11 @@ function WaterWidget({ size }: WidgetProps) {
 
 /* ------------------------------------------------------------ Prayer & Qibla */
 
-function PrayerWidget({ size }: WidgetProps) {
+function PrayerWidget({ size, active }: WidgetProps) {
   const t = useTheme();
   const { profile } = useAuth();
   const { coords } = useLocation();
-  const now = useNow(1000);
+  const now = useNow(1000, active);
   const method = profile?.settings.method ?? 'MoonsightingCommittee';
   const madhab = profile?.settings.madhab ?? 'hanafi';
   if (!coords)
@@ -437,9 +440,8 @@ function ActivityWidget({ size }: WidgetProps) {
   const { profile } = useAuth();
   const goals = fitnessGoals(profile);
   const day = useFitnessDay(todayKey()).data;
-  const live = useRing().liveSteps ?? 0;
   const tot = fitTotals(day);
-  const steps = Math.max(tot.steps, live);
+  const steps = useStepsNow(tot.steps);
   if (size === 'small') return <Bubble value={k(steps)} label="steps" color="#0B2E4A" labelColor="#0B2E4A" />;
   const row = (label: string, v: number, g: number, color: string, unit: string) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -480,7 +482,7 @@ function HeartWidget({ size }: WidgetProps) {
         {day?.hr?.some((v) => v > 0) ? (
           <LineChart values={day.hr} color={fitColors.heart} height={64} />
         ) : (
-          <Text style={[font.footnote, { color: t.textTertiary }]}>Heart rate appears after your ring syncs.</Text>
+          <Text style={[font.footnote, { color: t.textTertiary }]}>Wear Flow 1, or connect Health Connect in Fitness, to see your heart rate.</Text>
         )}
       </View>
     </View>
@@ -496,7 +498,7 @@ function SleepWidget({ size }: WidgetProps) {
     <View style={slab}>
       <SlabTitle title="Sleep" right={<Text style={{ fontFamily: fonts.display, fontSize: 26, color: t.tint }}>{s ? fmtDuration(s.total) : '—'}</Text>} />
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-        {s ? <StageBar stages={s.stages} height={22} /> : <Text style={[font.footnote, { color: t.textTertiary }]}>Wear your ring to bed to track sleep.</Text>}
+        {s ? <StageBar stages={s.stages} height={22} /> : <Text style={[font.footnote, { color: t.textTertiary }]}>Wear Flow 1 to bed, or connect Health Connect, to track sleep.</Text>}
       </View>
     </View>
   );
@@ -511,11 +513,181 @@ function StressWidget({ size }: WidgetProps) {
   if (size === 'small') return <Bubble value={latest ? String(latest) : '—'} label={level ? level.label.toLowerCase() : 'stress'} color={level?.color ?? fitColors.stress} />;
   return (
     <View style={slab}>
-      <SlabTitle title="Stress" right={<Chip text={level ? `${latest} · ${level.label}` : 'Sync your ring'} tone="green" />} />
+      <SlabTitle title="Stress" right={<Chip text={level ? `${latest} · ${level.label}` : 'Needs Flow 1'} tone={level ? 'green' : 'grey'} />} />
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
         {values.some((v) => v > 0)
           ? values.map((v, i) => <View key={i} style={{ flex: 1, height: `${Math.max(6, v)}%`, borderRadius: 99, backgroundColor: v ? stressLevel(v)!.color : t.track }} />)
           : null}
+      </View>
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------ Fitness: steps, rings, workout, week */
+
+/** Today's steps right now: the stored count, the ring's live counter or the phone's, whichever is higher. */
+function useStepsNow(stored: number) {
+  const ring = useRing().liveSteps ?? 0;
+  const phone = useLivePhoneSteps();
+  return Math.max(stored, ring, phone);
+}
+
+const HOUR_LABELS = [...Array(24)].map((_, i) => (i % 6 === 0 ? String(i).padStart(2, '0') : ''));
+
+function StepsWidget({ size, h }: WidgetProps) {
+  const t = useTheme();
+  const { profile } = useAuth();
+  const goal = fitnessGoals(profile).steps;
+  const day = useFitnessDay(todayKey()).data;
+  const tot = fitTotals(day);
+  const steps = useStepsNow(tot.steps);
+  const pct = Math.min(100, Math.round((steps / goal) * 100));
+  if (size === 'small') return <Bubble value={k(steps)} label={`${pct}% of goal`} color="#0B2E4A" labelColor="#0B2E4A" />;
+  const km = tot.distanceKm || (steps * 0.76) / 1000;
+  return (
+    <View style={[slab, { gap: 10 }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+        <View style={{ flex: 1 }}>
+          <Text style={[font.footnote, { color: t.textSecondary, fontFamily: fonts.semibold }]}>Steps today</Text>
+          <Text style={{ fontFamily: fonts.display, fontSize: 40, letterSpacing: -1.5, color: t.text, lineHeight: 44 }} numberOfLines={1}>
+            {steps.toLocaleString('en-GB')}
+          </Text>
+        </View>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Chip text={steps >= goal ? 'Goal hit 🎉' : `${(goal - steps).toLocaleString('en-GB')} to go`} tone={steps >= goal ? 'green' : 'grey'} />
+          <Text style={[font.num, { fontSize: 12, color: t.textSecondary, marginTop: 6 }]}>
+            {km.toFixed(1)} km · {tot.activeKcal || Math.round(steps * 0.04)} kcal
+          </Text>
+        </View>
+      </View>
+      <LiquidBar value={steps} goal={goal} color={fitColors.steps} height={14} />
+      {/* steps by hour fill the rest of the slab */}
+      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <Bars
+          values={day?.hourly ?? new Array(24).fill(0)}
+          color={fitColors.steps}
+          height={Math.max(16, h - (size === 'large' ? 170 : 148))}
+          labels={size === 'large' ? HOUR_LABELS : undefined}
+        />
+      </View>
+    </View>
+  );
+}
+
+function RingsWidget({ size, w, h }: WidgetProps) {
+  const t = useTheme();
+  const { profile } = useAuth();
+  const g = fitnessGoals(profile);
+  const tot = fitTotals(useFitnessDay(todayKey()).data);
+  const steps = useStepsNow(tot.steps);
+  const values = [
+    { value: tot.activeKcal, goal: g.activeKcal, color: fitColors.move },
+    { value: tot.activeMin, goal: g.activeMin, color: fitColors.exercise },
+    { value: steps, goal: g.steps, color: fitColors.steps },
+  ];
+  if (size === 'small')
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityRings size={Math.min(w, h) - 22} values={values} />
+      </View>
+    );
+  const row = (label: string, v: string, color: string) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />
+      <Text style={[font.subhead, { color: t.textSecondary, width: 70 }]}>{label}</Text>
+      <Text style={[font.num, { color: t.text, fontSize: 15 }]}>{v}</Text>
+    </View>
+  );
+  return (
+    <View style={[slab, { flexDirection: 'row', alignItems: 'center', gap: 18 }]}>
+      <ActivityRings size={h - 32} values={values} />
+      <View style={{ flex: 1, gap: 8 }}>
+        {row('Move', `${tot.activeKcal}/${g.activeKcal} kcal`, fitColors.move)}
+        {row('Exercise', `${tot.activeMin}/${g.activeMin} min`, fitColors.exercise)}
+        {row('Steps', `${k(steps)}/${k(g.steps)}`, fitColors.steps)}
+      </View>
+    </View>
+  );
+}
+
+function WorkoutWidget({ size }: WidgetProps) {
+  const t = useTheme();
+  const nav = useNavigation<any>();
+  const { profile } = useAuth();
+  const g = fitnessGoals(profile);
+  const all = useFitnessAll().rows;
+  const today = todayKey();
+  const week = [...Array(7)].map((_, i) => addDays(today, -i));
+  const byId = new Map(all.map((d) => [d.id, d]));
+  const done = week.reduce((a, d) => a + (byId.get(d)?.workouts?.length ?? 0), 0);
+  const last = week.flatMap((d) => byId.get(d)?.workouts ?? []).sort((a, b) => b.start - a.start)[0];
+  const start = (
+    <Tap onPress={() => nav.navigate('Workout')} scaleTo={0.9} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: fitColors.workout, borderRadius: 999, paddingHorizontal: 18, height: 46 }}>
+      <Ionicons name="play" size={18} color="#fff" />
+      <Text style={[font.headline, { color: '#fff' }]}>Start</Text>
+    </Tap>
+  );
+  const info = (
+    <View style={{ flex: 1 }}>
+      <Text style={[font.headline, { color: t.text, fontSize: 18 }]} numberOfLines={1}>
+        {done >= g.workoutsPerWeek ? 'Weekly goal smashed 💪' : `${done} of ${g.workoutsPerWeek} workouts`}
+      </Text>
+      <Text style={[font.footnote, { color: t.textSecondary }]} numberOfLines={1}>
+        {last ? `Last: ${WORKOUTS[last.type].label} · ${fmtDuration(last.minutes)} · ${last.kcal} kcal` : 'this week — let’s get moving'}
+      </Text>
+    </View>
+  );
+  if (size === 'strip')
+    return (
+      <View style={[pill, { gap: 12 }]}>
+        {info}
+        {start}
+      </View>
+    );
+  return (
+    <View style={[slab, { justifyContent: 'space-between' }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        {info}
+        {start}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {week
+          .slice()
+          .reverse()
+          .map((d) => {
+            const n = byId.get(d)?.workouts?.length ?? 0;
+            return (
+              <View key={d} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+                <View style={{ width: '100%', height: 26, borderRadius: 13, backgroundColor: n ? fitColors.workout : t.track, alignItems: 'center', justifyContent: 'center' }}>
+                  {n ? <Ionicons name="checkmark" size={15} color="#fff" /> : null}
+                </View>
+                <Text style={[font.caption, { fontSize: 10, color: d === today ? t.text : t.textSecondary }]}>{fromKey(d).toLocaleDateString('en-GB', { weekday: 'narrow' })}</Text>
+              </View>
+            );
+          })}
+      </View>
+    </View>
+  );
+}
+
+function WeekWidget() {
+  const t = useTheme();
+  const { profile } = useAuth();
+  const goal = fitnessGoals(profile).steps;
+  const all = useFitnessAll().rows;
+  const today = todayKey();
+  const tot = fitTotals(useFitnessDay(today).data);
+  const live = useStepsNow(tot.steps);
+  const byId = new Map(all.map((d) => [d.id, d.steps ?? 0]));
+  const keys = [...Array(7)].map((_, i) => addDays(today, i - 6));
+  const values = keys.map((d) => (d === today ? live : byId.get(d) ?? 0));
+  const streak = stepStreak(all, goal, today, addDays, live);
+  const avg = Math.round(values.reduce((a, b) => a + b, 0) / 7);
+  return (
+    <View style={slab}>
+      <SlabTitle title="This week" right={<Chip text={streak ? `🔥 ${streak}-day streak` : `avg ${k(avg)}`} tone={streak ? 'amber' : 'grey'} />} />
+      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <Bars values={values} color={fitColors.steps} goal={goal} height={58} labels={keys.map((d) => fromKey(d).toLocaleDateString('en-GB', { weekday: 'narrow' }))} highlight={6} />
       </View>
     </View>
   );
@@ -536,4 +708,8 @@ export const WIDGETS: Record<WidgetType, React.ComponentType<WidgetProps>> = {
   heart: HeartWidget,
   sleep: SleepWidget,
   stress: StressWidget,
+  steps: StepsWidget,
+  rings: RingsWidget,
+  workout: WorkoutWidget,
+  week: WeekWidget,
 };

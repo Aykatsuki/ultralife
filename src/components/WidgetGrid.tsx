@@ -33,6 +33,8 @@ type Props = {
   onChange: (items: WidgetItem[]) => void;
   onOpen: (item: WidgetItem) => void;
   renderWidget: (item: WidgetItem, slot: Slot) => React.ReactNode;
+  /** Stops idle animations while the dashboard is off screen. */
+  paused?: boolean;
 };
 
 /**
@@ -42,7 +44,7 @@ type Props = {
  *  - Drag the corner handle (or tap it) to resize: small ↔ wide ↔ large.
  *  - Tap ⊖ to remove. All motion runs on the UI thread.
  */
-export default function WidgetGrid({ items, width, edit, onEnterEdit, onChange, onOpen, renderWidget }: Props) {
+export default function WidgetGrid({ items, width, edit, onEnterEdit, onChange, onOpen, renderWidget, paused = false }: Props) {
   const cellW = (width - (COLS - 1) * GAP) / COLS;
   const rowH = (cellW - GAP) / 2; // one row unit: two units + a gap make a round bubble
   const { slots, height } = useMemo(() => pack(items, cellW, rowH, GAP), [items, cellW, rowH]);
@@ -91,42 +93,50 @@ export default function WidgetGrid({ items, width, edit, onEnterEdit, onChange, 
     }
   }, []);
 
+  const open = useCallback((item: WidgetItem) => latest.current.onOpen(item), []);
+
   return (
     <Animated.View style={[{ width }, gridStyle]}>
       {items.map((item, index) =>
         slots[item.id] ? (
-          <Shell key={item.id} item={item} index={index} slot={slots[item.id]} edit={edit} rects={rects} cellW={cellW} rowH={rowH} call={call} onOpen={() => latest.current.onOpen(item)}>
-            {renderWidget(item, slots[item.id])}
-          </Shell>
+          <Shell key={item.id} item={item} index={index} slot={slots[item.id]} edit={edit} paused={paused} rects={rects} cellW={cellW} rowH={rowH} call={call} open={open} renderWidget={renderWidget} />
         ) : null,
       )}
     </Animated.View>
   );
 }
 
-function Shell({
-  item,
-  index,
-  slot,
-  edit,
-  rects,
-  cellW,
-  rowH,
-  call,
-  onOpen,
-  children,
-}: {
+type ShellProps = {
   item: WidgetItem;
   index: number;
   slot: Slot;
   edit: boolean;
+  paused: boolean;
   rects: SharedValue<Rect[]>;
   cellW: number;
   rowH: number;
   call: (action: string, id: string, a?: number | string, b?: number) => void;
-  onOpen: () => void;
-  children: React.ReactNode;
-}) {
+  open: (item: WidgetItem) => void;
+  renderWidget: (item: WidgetItem, slot: Slot) => React.ReactNode;
+};
+
+/** Re-render a widget only when something it shows actually changed (not on every grid update). */
+const sameShell = (a: ShellProps, b: ShellProps) =>
+  a.item === b.item &&
+  a.index === b.index &&
+  a.edit === b.edit &&
+  a.paused === b.paused &&
+  a.cellW === b.cellW &&
+  a.rowH === b.rowH &&
+  a.renderWidget === b.renderWidget &&
+  a.slot.x === b.slot.x &&
+  a.slot.y === b.slot.y &&
+  a.slot.w === b.slot.w &&
+  a.slot.h === b.slot.h;
+
+const Shell = React.memo(function Shell({ item, index, slot, edit, paused, rects, cellW, rowH, call, open, renderWidget }: ShellProps) {
+  const onOpen = useCallback(() => open(item), [open, item]);
+  const children = useMemo(() => renderWidget(item, slot), [renderWidget, item, slot.w, slot.h]); // eslint-disable-line react-hooks/exhaustive-deps
   const t = useTheme();
   const info = WIDGET_INFO[item.type];
   const id = item.id;
@@ -311,7 +321,7 @@ function Shell({
   return (
     <GestureDetector gesture={pan}>
       <Animated.View style={[styles.shell, { shadowColor: t.shadow, shadowOffset: { width: 0, height: 10 }, borderRadius: item.size === 'small' || item.size === 'strip' ? slot.h / 2 : 32 }, style]}>
-        <Bob active={item.size === 'small' && !edit} delay={(index % 3) * 420} amount={3} style={{ flex: 1 }}>
+        <Bob active={item.size === 'small' && !edit && !paused} delay={(index % 3) * 420} amount={3} style={{ flex: 1 }}>
           <View
             style={[
               styles.card,
@@ -354,7 +364,7 @@ function Shell({
       </Animated.View>
     </GestureDetector>
   );
-}
+}, sameShell);
 
 const styles = StyleSheet.create({
   shell: { position: 'absolute', left: 0, top: 0 },

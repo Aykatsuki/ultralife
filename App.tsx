@@ -35,6 +35,7 @@ import { AdminScreen, SettingsScreen } from './src/screens/SettingsScreen';
 import FitnessScreen from './src/screens/fitness/FitnessScreen';
 import WorkoutScreen from './src/screens/fitness/WorkoutScreen';
 import { useRingAutoSync } from './src/lib/ring/ring';
+import { useHealthAutoSync } from './src/lib/health';
 
 const Root = createNativeStackNavigator<RootStack>();
 const Auth = createNativeStackNavigator<AuthStack>();
@@ -150,12 +151,12 @@ function PebbleTabBar({ state, navigation, descriptors }: BottomTabBarProps) {
 
 function MainTabs() {
   return (
-    <Tabs.Navigator tabBar={(props) => <PebbleTabBar {...props} />} screenOptions={{ headerShown: false, animation: 'fade' }}>
+    <Tabs.Navigator tabBar={(props) => <PebbleTabBar {...props} />} screenOptions={{ headerShown: false, animation: 'fade', freezeOnBlur: true, lazy: true }}>
       <Tabs.Screen name="Home" component={DashboardScreen} />
+      <Tabs.Screen name="Fitness" component={FitnessScreen} />
       <Tabs.Screen name="Todo" component={TodoScreen} options={{ title: 'To-Do' }} />
       <Tabs.Screen name="Diary" component={DiaryScreen} />
       <Tabs.Screen name="Prayer" component={PrayerScreen} />
-      <Tabs.Screen name="Fitness" component={FitnessScreen} />
       <Tabs.Screen name="Food" component={FoodScreen} />
     </Tabs.Navigator>
   );
@@ -165,6 +166,13 @@ function MainTabs() {
 function RingSync() {
   const { profile } = useAuth();
   useRingAutoSync(profile?.body.weightKg);
+  return null;
+}
+
+/** Counts steps with the phone and reads Health Connect while signed in. */
+function HealthSync() {
+  const { profile } = useAuth();
+  useHealthAutoSync(profile?.body);
   return null;
 }
 
@@ -189,6 +197,7 @@ function Navigation() {
         <>
           <NotificationsManager />
           <RingSync />
+          <HealthSync />
           <Root.Navigator
             screenOptions={{
               headerTintColor: t.tint,
@@ -198,6 +207,7 @@ function Navigation() {
               animation: push,
               gestureEnabled: true,
               fullScreenGestureEnabled: true,
+              freezeOnBlur: true,
             }}
           >
             <Root.Screen name="Tabs" component={MainTabs} options={{ headerShown: false }} />
