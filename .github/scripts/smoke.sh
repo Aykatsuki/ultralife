@@ -44,9 +44,10 @@ type_into "Password (6+ characters)" "secret123"
 type_into "Confirm password" "secret123"
 adb shell input keyevent 111; sleep 1
 adb shell input swipe $((SW/2)) $((SH*8/10)) $((SW/2)) $((SH*3/10)) 300; sleep 1
-tap "Create account"; sleep 8
+tap "Create Account"; sleep 8
 adb exec-out screencap -p > "$OUT/fit-1-permission.png"
-tap "Allow"; tap "While using the app"; sleep 6
+for i in 1 2 3 4; do tap "While using the app"; tap "Allow"; sleep 3; done
+sleep 4
 adb exec-out screencap -p > "$OUT/fit-2-home.png"
 tap "Fitness"; sleep 5
 adb exec-out screencap -p > "$OUT/fit-3-fitness.png"
