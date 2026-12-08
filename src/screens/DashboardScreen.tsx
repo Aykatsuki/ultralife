@@ -82,8 +82,10 @@ export default function DashboardScreen() {
 
   const right = edit ? (
     <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <Tap onPress={() => setGallery(true)} scaleTo={0.88} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.card, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name="add" size={22} color={t.tint} />
+      <Tap onPress={() => setGallery(true)} scaleTo={0.88}>
+        <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.card, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="add" size={22} color={t.tint} />
+        </View>
       </Tap>
       <Tap onPress={() => { haptic('success'); finish(); }} scaleTo={0.9} style={{ height: 36, borderRadius: 18, backgroundColor: t.tint, paddingHorizontal: 16, justifyContent: 'center' }}>
         <Text style={[font.headline, { color: '#fff', fontSize: 15 }]}>Done</Text>
@@ -94,8 +96,11 @@ export default function DashboardScreen() {
       <Tap onPress={() => { haptic('medium'); setEdit(true); }} scaleTo={0.9} style={{ height: 38, borderRadius: 19, backgroundColor: t.card, paddingHorizontal: 15, justifyContent: 'center' }}>
         <Text style={[font.headline, { color: t.tint, fontSize: 14 }]}>Edit</Text>
       </Tap>
-      <Tap onPress={() => nav.navigate('Settings')} scaleTo={0.88} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: t.tint, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ color: '#fff', fontFamily: fonts.display, fontSize: 17 }}>{(firstName || 'U')[0].toUpperCase()}</Text>
+      <Tap onPress={() => nav.navigate('Settings')} scaleTo={0.88}>
+        {/* size lives on the inner view so the circle can't be stretched by the header on small Android phones */}
+        <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: t.tint, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: '#fff', fontFamily: fonts.display, fontSize: 17 }}>{(firstName || 'U')[0].toUpperCase()}</Text>
+        </View>
       </Tap>
     </Animated.View>
   );
