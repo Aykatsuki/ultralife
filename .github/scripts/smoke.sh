@@ -34,5 +34,32 @@ tap "Create account"; sleep 3
 tap "Confirm password"; sleep 4
 adb exec-out screencap -p > "$OUT/keyboard-signup.png"
 adb shell dumpsys input_method | grep -m1 -E "mInputShown" >> "$OUT/keyboard.txt"
-cat "$OUT/status.txt"; cat "$OUT/keyboard.txt"; head -80 "$OUT/logcat-errors.txt"
+# Fitness check: sign up, allow step counting, open Fitness, start Health Connect linking
+type_into() { tap "$1"; sleep 1; adb shell input text "$2"; sleep 1; }
+adb shell input keyevent 111; sleep 1   # hide keyboard
+adb shell input swipe $((SW/2)) $((SH*3/10)) $((SW/2)) $((SH*8/10)) 300; sleep 1
+type_into "Name" "Smoke"
+type_into "Email" "smoke@ultralife.app"
+type_into "Password (6+ characters)" "secret123"
+type_into "Confirm password" "secret123"
+adb shell input keyevent 111; sleep 1
+adb shell input swipe $((SW/2)) $((SH*8/10)) $((SW/2)) $((SH*3/10)) 300; sleep 1
+tap "Create account"; sleep 8
+adb exec-out screencap -p > "$OUT/fit-1-permission.png"
+tap "Allow"; tap "While using the app"; sleep 6
+adb exec-out screencap -p > "$OUT/fit-2-home.png"
+tap "Fitness"; sleep 5
+adb exec-out screencap -p > "$OUT/fit-3-fitness.png"
+tap "Connect"; sleep 6
+adb exec-out screencap -p > "$OUT/fit-4-health-connect.png"
+adb shell input keyevent 4; sleep 3
+adb exec-out screencap -p > "$OUT/fit-5-back.png"
+PID2=$(adb shell pidof com.ultralife.app | tr -d '\r')
+if [ -n "$PID2" ]; then echo "FITNESS FLOW RUNNING pid $PID2" >> "$OUT/status.txt"; else echo "FITNESS FLOW CRASHED" >> "$OUT/status.txt"; fi
+adb shell dumpsys jobscheduler | grep -m3 -i "ultralife" > "$OUT/workmanager.txt" 2>&1
+adb shell dumpsys package com.ultralife.app | grep -E "ACTIVITY_RECOGNITION|health" | head -20 >> "$OUT/workmanager.txt"
+adb logcat -d -v time > "$OUT/logcat-full.txt"
+grep -E "AndroidRuntime|ReactNativeJS|FATAL|UlSteps|HealthConnect|health connect" "$OUT/logcat-full.txt" | tail -120 > "$OUT/logcat-fitness.txt"
+
+cat "$OUT/status.txt"; cat "$OUT/keyboard.txt"; cat "$OUT/workmanager.txt"; head -80 "$OUT/logcat-errors.txt"
 exit 0
